@@ -75,10 +75,10 @@ def main():
     if not args.image.is_file():
         parser.error(f"Image introuvable : {args.image}")
 
-    from ultralytics import YOLO
-
     try:
         with Image.open(args.image) as image, redirect_stdout(sys.stderr):
+            from ultralytics import YOLO
+
             modele = YOLO(str(args.poids), task="detect")
             resultat = compter_oliviers(image, modele, args.seuil, args.grille, args.appareil)
     except (OSError, ValueError) as erreur:
