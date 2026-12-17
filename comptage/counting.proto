@@ -1,0 +1,33 @@
+syntax = "proto3";
+
+package olivesmart.counting.v1;
+
+option java_package = "org.olivesmart.counting.v1";
+option java_multiple_files = true;
+
+service CountingService {
+  rpc CountTrees(CountTreesRequest) returns (CountTreesResponse);
+}
+
+message CountTreesRequest {
+  bytes image = 1; // JPEG ou PNG
+  optional float confidence_threshold = 2; // 0,40 par défaut
+  optional uint32 grid = 3; // 3 pour une photo complète, 1 pour une tuile
+}
+
+message Detection {
+  // Coordonnées en pixels dans l'image reçue, origine en haut à gauche.
+  float x_min = 1;
+  float y_min = 2;
+  float x_max = 3;
+  float y_max = 4;
+  float confidence = 5;
+}
+
+message CountTreesResponse {
+  uint32 count = 1;
+  uint32 image_width = 2;
+  uint32 image_height = 3;
+  uint32 tile_count = 4;
+  repeated Detection detections = 5;
+}

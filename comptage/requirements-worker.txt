@@ -1,0 +1,5 @@
+-r requirements.txt
+grpcio>=1.70,<2
+grpcio-tools>=1.70,<2
+fastapi>=0.115,<1
+uvicorn>=0.34,<1

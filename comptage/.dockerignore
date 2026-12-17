@@ -1,0 +1,8 @@
+*
+!Dockerfile
+!requirements.txt
+!requirements-worker.txt
+!counting.proto
+!predire.py
+!worker.py
+!client_grpc.py

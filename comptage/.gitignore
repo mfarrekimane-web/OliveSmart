@@ -3,3 +3,5 @@ __pycache__/
 *.pt
 *.pth
 *.onnx
+counting_pb2.py
+counting_pb2_grpc.py

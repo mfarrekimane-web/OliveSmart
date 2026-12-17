@@ -1,0 +1,18 @@
+name: olivesmart
+
+services:
+  olive-vision-worker:
+    build:
+      context: ./comptage
+    environment:
+      OLIVESMART_MODEL_PATH: /models/${OLIVESMART_MODEL_FILENAME:-best.pt}
+    volumes:
+      - type: bind
+        source: ${OLIVESMART_WEIGHTS:-./modeles/best.pt}
+        target: /models/${OLIVESMART_MODEL_FILENAME:-best.pt}
+        read_only: true
+        bind:
+          create_host_path: false
+    ports:
+      - "127.0.0.1:${OLIVESMART_GRPC_PORT:-50051}:50051"
+      - "127.0.0.1:${OLIVESMART_HEALTH_PORT:-8000}:8000"
