@@ -1,0 +1,81 @@
+{
+  "realm": "olivesmart",
+  "enabled": true,
+  "displayName": "OliveSmart",
+  "loginWithEmailAllowed": true,
+  "duplicateEmailsAllowed": false,
+  "clients": [
+    {
+      "clientId": "olivesmart-frontend",
+      "name": "OliveSmart frontend",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": true,
+      "clientAuthenticatorType": "client-secret",
+      "standardFlowEnabled": true,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": false,
+      "redirectUris": [
+        "http://localhost:5173/*",
+        "http://127.0.0.1:5173/*"
+      ],
+      "webOrigins": [
+        "http://localhost:5173",
+        "http://127.0.0.1:5173"
+      ],
+      "attributes": {
+        "pkce.code.challenge.method": "S256",
+        "post.logout.redirect.uris": "http://localhost:5173/*##http://127.0.0.1:5173/*"
+      },
+      "protocolMappers": [
+        {
+          "name": "exploitation claim",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-group-membership-mapper",
+          "consentRequired": false,
+          "config": {
+            "claim.name": "exploitation",
+            "full.path": "false",
+            "id.token.claim": "true",
+            "access.token.claim": "true",
+            "userinfo.token.claim": "true",
+            "introspection.token.claim": "true"
+          }
+        }
+      ]
+    }
+  ],
+  "roles": {
+    "realm": [
+      { "name": "agriculteur", "description": "Accès agriculteur" },
+      { "name": "admin", "description": "Administration OliveSmart" }
+    ]
+  },
+  "groups": [
+    { "name": "exploitation-a" },
+    { "name": "exploitation-b" }
+  ],
+  "users": [
+    {
+      "username": "agriculteur-a",
+      "enabled": true,
+      "emailVerified": true,
+      "email": "agriculteur-a@example.invalid",
+      "firstName": "Agriculteur",
+      "lastName": "Exploitation A",
+      "groups": ["/exploitation-a"],
+      "realmRoles": ["agriculteur"]
+    },
+    {
+      "username": "agriculteur-b",
+      "enabled": true,
+      "emailVerified": true,
+      "email": "agriculteur-b@example.invalid",
+      "firstName": "Agriculteur",
+      "lastName": "Exploitation B",
+      "groups": ["/exploitation-b"],
+      "realmRoles": ["agriculteur"]
+    }
+  ]
+}

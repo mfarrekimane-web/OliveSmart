@@ -1,0 +1,8 @@
+{
+  "parcelId": "parcelle-demo",
+  "treeId": "arbre-demo-01",
+  "variety": "Haouzia",
+  "confidence": 0.91,
+  "confidenceThreshold": 0.72,
+  "status": "certain"
+}

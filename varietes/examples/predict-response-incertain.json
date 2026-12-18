@@ -1,0 +1,8 @@
+{
+  "parcelId": "parcelle-demo",
+  "treeId": "arbre-demo-02",
+  "variety": "Menara",
+  "confidence": 0.61,
+  "confidenceThreshold": 0.72,
+  "status": "variété incertaine"
+}

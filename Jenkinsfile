@@ -38,6 +38,12 @@ pipeline {
                 sh 'bash ci/test-carte-segmentation.sh'
             }
         }
+
+        stage('Tester l\'authentification et les varietes') {
+            steps {
+                sh 'bash ci/test-varietes-auth.sh'
+            }
+        }
     }
 
     post {

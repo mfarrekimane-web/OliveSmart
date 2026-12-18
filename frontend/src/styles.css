@@ -76,3 +76,27 @@ button:focus-visible, input:focus-visible, a:focus-visible { outline: 3px solid 
   .result-header, .result-footer { padding-inline: 13px; }
   .count { flex-direction: column; gap: 2px; text-align: right; align-items: flex-end; }
 }
+.login-card { max-width: 620px; margin: 2rem auto; padding: 2rem; }
+.eyebrow { color: #285940; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
+.primary-button { border: 0; border-radius: 8px; padding: .8rem 1.1rem; background: #285940; color: white; font: inherit; font-weight: 650; cursor: pointer; }
+.primary-button:hover { background: #1f4632; }
+.muted { color: #647067; font-size: .9rem; }
+.config-panel { margin-top: 1.4rem; padding-top: 1rem; border-top: 1px solid #dfe5df; }
+.config-panel summary { cursor: pointer; font-weight: 650; }
+.config-panel dl, .prediction-details { display: grid; grid-template-columns: max-content 1fr; gap: .45rem 1rem; }
+.config-panel dt, .prediction-details dt { color: #647067; }
+.config-panel dd, .prediction-details dd { margin: 0; font-weight: 600; overflow-wrap: anywhere; }
+.url-output { display: block; margin-top: .4rem; overflow-wrap: anywhere; font-size: .85rem; }
+.varieties-layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(300px, .85fr); gap: 1.25rem; align-items: start; }
+.form-card form { display: grid; gap: .65rem; }
+.form-card input:not([type=file]), .variety-demo select { width: 100%; padding: .65rem; border: 1px solid #cbd5cc; border-radius: 6px; font: inherit; }
+.photo-previews { display: flex; flex-wrap: wrap; gap: .5rem; }
+.photo-previews img { width: 92px; height: 92px; object-fit: cover; border-radius: 6px; }
+.form-errors { color: #9b2c2c; padding-left: 1.25rem; }
+.variety-demo { display: grid; gap: .6rem; }
+.variety-result { margin-top: .5rem; }
+.variety-status { display: inline-block; border-radius: 999px; padding: .35rem .7rem; font-weight: 700; }
+.variety-status.certain { background: #e3f2e8; color: #285940; }
+.variety-status.uncertain { background: #fff0d8; color: #825400; }
+.prediction-details { grid-template-columns: 1fr auto; }
+@media (max-width: 760px) { .varieties-layout { grid-template-columns: 1fr; } }
