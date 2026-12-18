@@ -1,0 +1,178 @@
+openapi: 3.1.0
+info:
+  title: Service de reconnaissance des variétés d'olivier
+  version: 0.1.0
+  license:
+    name: MIT
+    url: https://opensource.org/licenses/MIT
+  description: >-
+    Contrat proposé pour les prédictions par arbre et la distribution d'une
+    parcelle. La confiance est la probabilité calibrée de la classe prédite.
+    Le statut « variété incertaine » est renvoyé si la confiance est strictement
+    inférieure au seuil calibré applicable. Le notebook vise une exactitude de
+    0,80 sur les décisions acceptées : choisir_seuil teste les seuils de 0,33
+    à 0,98 par pas de 0,01, en retenant le plus petit qui atteint cette cible
+    avec au moins 10 % de couverture. Si aucun candidat ne l'atteint, il retient
+    celui donnant la meilleure exactitude observée. Le seuil est donc appris
+    sur les données de calibration, pas une constante universelle.
+servers:
+  - url: /
+paths:
+  /api/varieties/predict:
+    post:
+      summary: Prédire la variété d'un arbre depuis des photos rapprochées
+      operationId: predictVariety
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PredictionRequest'
+            encoding:
+              photos:
+                contentType: image/jpeg, image/png
+            examples:
+              arbreDemo01:
+                summary: Photos rapprochées sélectionnées sur l'appareil
+                value:
+                  parcelId: parcelle-demo
+                  treeId: arbre-demo-01
+                  photos:
+                    - <binaire JPEG arbre-demo-01-cote.jpg>
+                    - <binaire PNG arbre-demo-01-dessus.png>
+      responses:
+        '200':
+          description: Prédiction et statut de confiance
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PredictionResponse'
+              examples:
+                certain:
+                  value:
+                    parcelId: parcelle-demo
+                    treeId: arbre-demo-01
+                    variety: Haouzia
+                    confidence: 0.91
+                    confidenceThreshold: 0.72
+                    status: certain
+                incertain:
+                  value:
+                    parcelId: parcelle-demo
+                    treeId: arbre-demo-02
+                    variety: Menara
+                    confidence: 0.61
+                    confidenceThreshold: 0.72
+                    status: variété incertaine
+        '400':
+          description: Identifiant ou photos invalides
+        '404':
+          description: Parcelle ou arbre inconnu
+  /api/orchards/{id}/variety-distribution:
+    get:
+      summary: Obtenir la distribution des variétés d'une parcelle
+      description: >-
+        En l'absence d'entité orchardId dans le projet, {id} désigne pour
+        l'instant le parcelId existant. Exemple : parcelle-demo. Cette
+        correspondance est provisoire et à valider avec l'équipe.
+      operationId: getVarietyDistribution
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: parcelId existant (correspondance provisoire, à valider)
+          schema:
+            type: string
+          example: parcelle-demo
+      responses:
+        '200':
+          description: Distribution agrégée par arbre
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VarietyDistribution'
+              examples:
+                parcelleDemo:
+                  value:
+                    parcelId: parcelle-demo
+                    trees: 2
+                    varieties:
+                      - variety: Haouzia
+                        count: 1
+                      - variety: Languedoc
+                        count: 0
+                      - variety: Menara
+                        count: 1
+        '404':
+          description: Parcelle inconnue
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: Jeton JWT fourni par Keycloak.
+  schemas:
+    Variety:
+      type: string
+      enum: [Haouzia, Languedoc, Menara]
+    PredictionRequest:
+      type: object
+      required: [parcelId, treeId, photos]
+      properties:
+        parcelId:
+          type: string
+          example: parcelle-demo
+        treeId:
+          type: string
+          example: arbre-demo-01
+        photos:
+          type: array
+          minItems: 2
+          maxItems: 8
+          description: >-
+            Plusieurs photos rapprochées sélectionnées sur l'appareil, transmises
+            directement en fichiers multipart (pas d'URL à fournir).
+          items:
+            type: string
+            format: binary
+            description: Fichier image JPEG ou PNG
+    PredictionResponse:
+      type: object
+      required: [parcelId, treeId, variety, confidence, confidenceThreshold, status]
+      properties:
+        parcelId: { type: string }
+        treeId: { type: string }
+        variety: { $ref: '#/components/schemas/Variety' }
+        confidence:
+          type: number
+          minimum: 0
+          maximum: 1
+        confidenceThreshold:
+          type: number
+          minimum: 0.33
+          maximum: 0.98
+          description: Seuil appris par calibration selon l'algorithme choisir_seuil
+        status:
+          type: string
+          enum: [certain, variété incertaine]
+          description: « variété incertaine » si confidence < confidenceThreshold
+    VarietyCount:
+      type: object
+      required: [variety, count]
+      properties:
+        variety: { $ref: '#/components/schemas/Variety' }
+        count: { type: integer, minimum: 0 }
+    VarietyDistribution:
+      type: object
+      required: [parcelId, trees, varieties]
+      properties:
+        parcelId: { type: string }
+        trees: { type: integer, minimum: 0 }
+        varieties:
+          type: array
+          items: { $ref: '#/components/schemas/VarietyCount' }

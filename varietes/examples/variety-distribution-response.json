@@ -1,0 +1,9 @@
+{
+  "parcelId": "parcelle-demo",
+  "trees": 2,
+  "varieties": [
+    { "variety": "Haouzia", "count": 1 },
+    { "variety": "Languedoc", "count": 0 },
+    { "variety": "Menara", "count": 1 }
+  ]
+}
