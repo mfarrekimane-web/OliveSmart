@@ -12,13 +12,13 @@ npm.cmd --prefix frontend run dev
 npm.cmd --prefix frontend run build
 ```
 
-Pour un backend sur une autre adresse, copiez `.env.example` en `.env.local` dans le dossier `frontend`, puis renseignez `OLIVESMART_GATEWAY_URL`. Le proxy de développement envoie `/api` vers la passerelle. En déploiement, servez `dist/` et exposez `/api` sur la même origine.
+Pour un backend sur une autre adresse, copiez `.env.example` en `.env.local` dans le dossier `frontend`, puis renseignez `OLIVESMART_GATEWAY_URL`. Par défaut, le proxy de développement envoie `/api` au service Spring Boot local sur le port 8081. Configurez ensuite OLIVESMART_GATEWAY_URL lors de son intégration avec la passerelle. En déploiement, servez `dist/` et exposez `/api` sur la même origine.
 
-## Contrat à raccorder côté passerelle Spring
+## Contrat de comptage
 
 - `POST /api/detections/jobs` reçoit un formulaire multipart avec `image` (JPEG ou PNG) et `parcelId`. La réponse JSON contient `{"id":"job-123"}`.
 - `GET /api/detections/jobs/{id}` renvoie `{"status":"PENDING"}`, `{"status":"RUNNING"}`, `{"status":"FAILED","error":"…"}`, ou `{"status":"COMPLETED","result":{…}}`.
 - `result` contient `count`, `imageWidth`, `imageHeight`, `tileCount` et `detections`. Chaque détection fournit `xMin`, `yMin`, `xMax`, `yMax` en pixels et `confidence`.
-- Le composant `CountingPage` accepte une fonction `getAccessToken` pour que le site transmette le JWT fourni par la configuration Keycloak du groupe. Contactez le service via la passerelle HTTP.
+- Le composant `CountingPage` accepte une fonction `getAccessToken` pour que le site transmette le JWT fourni par la configuration Keycloak du groupe.
 
-La route REST de création du job et la configuration Keycloak seront raccordées lorsque les services du groupe seront disponibles. Le bouton « Voir un exemple réel » fonctionne localement dès maintenant.
+Le comptage peut être testé en local avec le Docker Compose du dépôt. Keycloak sera raccordé avec la passerelle du groupe. Le bouton « Voir un exemple réel » fonctionne localement dès maintenant.

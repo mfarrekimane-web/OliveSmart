@@ -1,15 +1,15 @@
 # OliveSmart
 Comptage des oliviers, segmentation des couronnes et identification des varietes.
 
-## Worker de comptage avec Docker Compose
+## Comptage en local
 
-Le fichier [compose.yaml](compose.yaml) à la racine est le point de démarrage commun. Il déclare aujourd'hui `olive-vision-worker`. Ajoutez les futurs services sous la même clé `services`.
+1. Placez les poids dans `modeles/best.pt`, ou copiez `.env.example` en `.env` et indiquez le chemin des poids dans `OLIVESMART_WEIGHTS`. Pour ONNX, renseignez aussi `OLIVESMART_MODEL_FILENAME=best.onnx`.
+2. À la racine, lancez `docker compose up --build -d`. Le Compose démarre le worker Python, MinIO, RabbitMQ et le service Spring Boot.
+3. Lancez l’interface selon le [README du frontend](frontend/README.md) et ouvrez l’adresse affichée par Vite pour envoyer une photo.
 
-1. Placez le fichier `best.pt` dans `modeles/`, ou copiez `.env.example` en `.env` et indiquez le chemin local des poids avec `OLIVESMART_WEIGHTS`. Utilisez également `OLIVESMART_MODEL_FILENAME=best.onnx` si vous montez un modèle ONNX.
-2. À la racine du dépôt, lancez `docker compose up --build -d`.
-3. Ouvrez [http://localhost:8000/health](http://localhost:8000/health) pour vérifier le démarrage. Depuis Windows, le client gRPC utilise `127.0.0.1:50051`. Depuis un autre service du même Compose, utilisez `olive-vision-worker:50051`.
+Spring Boot reçoit la photo sur le port local 8081, la dépose dans MinIO et place le job dans RabbitMQ. Il le récupère ensuite, appelle le worker Python en gRPC sur `olive-vision-worker:50051` et enregistre le résultat dans MinIO. React interroge le service pour afficher le nombre d’arbres et leurs rectangles. Le port 8080 reste disponible pour Jenkins.
 
-Le fichier des poids est monté en lecture seule. Les paramètres locaux sont ignorés par Git. Le contrat gRPC et les commandes de test sont documentés dans [comptage/README.md](comptage/README.md).
+Consultez [l’état du worker](http://127.0.0.1:8000/health) et, au besoin, `docker compose logs tree-detection-service olive-vision-worker`. Le fichier des poids est monté en lecture seule. MinIO et RabbitMQ utilisent des identifiants locaux pour le développement et restent sur le réseau Docker. Le [README du worker](comptage/README.md) décrit le contrat gRPC et les tests directs.
 
 ## Premier pipeline Jenkins
 

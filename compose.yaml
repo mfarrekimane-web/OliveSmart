@@ -16,3 +16,58 @@ services:
     ports:
       - "127.0.0.1:${OLIVESMART_GRPC_PORT:-50051}:50051"
       - "127.0.0.1:${OLIVESMART_HEALTH_PORT:-8000}:8000"
+
+  minio:
+    image: minio/minio@sha256:14cea493d9a34af32f524e538b8346cf79f3321eff8e708c1e2960462bd8936e
+    command: server /data
+    environment:
+      MINIO_ROOT_USER: ${OLIVESMART_MINIO_USERNAME:-olivesmart}
+      MINIO_ROOT_PASSWORD: ${OLIVESMART_MINIO_PASSWORD:-olivesmart-dev-password}
+    volumes:
+      - minio-data:/data
+    healthcheck:
+      test: ["CMD", "mc", "ready", "local"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+
+  rabbitmq:
+    image: rabbitmq:4-alpine
+    environment:
+      RABBITMQ_DEFAULT_USER: ${OLIVESMART_RABBITMQ_USERNAME:-olivesmart}
+      RABBITMQ_DEFAULT_PASS: ${OLIVESMART_RABBITMQ_PASSWORD:-olivesmart-dev-password}
+    hostname: olivesmart-rabbitmq
+    volumes:
+      - rabbitmq-data:/var/lib/rabbitmq
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+
+  tree-detection-service:
+    build:
+      context: .
+      dockerfile: detection/Dockerfile
+    depends_on:
+      minio:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+      olive-vision-worker:
+        condition: service_healthy
+    environment:
+      OLIVESMART_WORKER: olive-vision-worker:50051
+      OLIVESMART_MINIO_ENDPOINT: http://minio:9000
+      OLIVESMART_MINIO_USERNAME: ${OLIVESMART_MINIO_USERNAME:-olivesmart}
+      OLIVESMART_MINIO_PASSWORD: ${OLIVESMART_MINIO_PASSWORD:-olivesmart-dev-password}
+      SPRING_RABBITMQ_HOST: rabbitmq
+      SPRING_RABBITMQ_USERNAME: ${OLIVESMART_RABBITMQ_USERNAME:-olivesmart}
+      SPRING_RABBITMQ_PASSWORD: ${OLIVESMART_RABBITMQ_PASSWORD:-olivesmart-dev-password}
+    ports:
+      - "127.0.0.1:${OLIVESMART_DETECTION_PORT:-8081}:8080"
+    restart: on-failure
+
+volumes:
+  minio-data:
+  rabbitmq-data:

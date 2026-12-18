@@ -1,0 +1,7 @@
+**
+!comptage/
+!comptage/counting.proto
+!detection/
+!detection/pom.xml
+!detection/src/
+!detection/src/**

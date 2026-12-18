@@ -1,0 +1,18 @@
+spring:
+  servlet:
+    multipart:
+      max-file-size: 20MB
+      max-request-size: 21MB
+  rabbitmq:
+    publisher-confirm-type: simple
+    listener:
+      simple:
+        prefetch: 1
+
+olivesmart:
+  worker: ${OLIVESMART_WORKER:127.0.0.1:50051}
+  minio:
+    endpoint: ${OLIVESMART_MINIO_ENDPOINT:http://127.0.0.1:9000}
+    username: ${OLIVESMART_MINIO_USERNAME:olivesmart}
+    password: ${OLIVESMART_MINIO_PASSWORD:olivesmart-dev-password}
+    bucket: ${OLIVESMART_MINIO_BUCKET:olivesmart-detections}
