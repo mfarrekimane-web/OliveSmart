@@ -1,0 +1,26 @@
+{
+  "type": "FeatureCollection",
+  "features": [
+    {
+      "type": "Feature",
+      "id": "parcelle-demo",
+      "properties": { "kind": "parcel", "parcelId": "parcelle-demo", "name": "Parcelle de démonstration" },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [[[-5.5593, 33.8808], [-5.5579, 33.8808], [-5.5579, 33.8817], [-5.5593, 33.8817], [-5.5593, 33.8808]]]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "arbre-demo-01",
+      "properties": { "kind": "tree", "parcelId": "parcelle-demo", "treeId": "arbre-demo-01" },
+      "geometry": { "type": "Point", "coordinates": [-5.5589, 33.8811] }
+    },
+    {
+      "type": "Feature",
+      "id": "arbre-demo-02",
+      "properties": { "kind": "tree", "parcelId": "parcelle-demo", "treeId": "arbre-demo-02" },
+      "geometry": { "type": "Point", "coordinates": [-5.5584, 33.8814] }
+    }
+  ]
+}

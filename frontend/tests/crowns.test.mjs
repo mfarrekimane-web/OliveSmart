@@ -1,0 +1,61 @@
+import assert from 'node:assert/strict'
+import { readFile } from 'node:fs/promises'
+import test from 'node:test'
+import { createElement } from 'react'
+import { renderToStaticMarkup } from 'react-dom/server'
+import { createServer } from 'vite'
+
+const exampleUrl = new URL('../src/features/crowns/example.geojson.json', import.meta.url)
+
+test('le GeoJSON décrit une parcelle et ses arbres en longitude/latitude', async () => {
+  const collection = JSON.parse(await readFile(exampleUrl, 'utf8'))
+  assert.equal(collection.type, 'FeatureCollection')
+  const parcels = new Set()
+  const trees = new Set()
+  for (const f of collection.features) {
+    assert.equal(f.type, 'Feature')
+    const { properties, geometry } = f
+    if (properties.kind === 'parcel') {
+      assert.equal(f.id, properties.parcelId)
+      assert.equal(geometry.type, 'Polygon')
+      for (const ring of geometry.coordinates) {
+        assert.ok(ring.length >= 4)
+        assert.deepEqual(ring[0], ring.at(-1))
+        ring.forEach(checkPosition)
+      }
+      parcels.add(properties.parcelId)
+    } else {
+      assert.equal(properties.kind, 'tree')
+      assert.equal(f.id, properties.treeId)
+      assert.equal(geometry.type, 'Point')
+      checkPosition(geometry.coordinates)
+      trees.add(properties.treeId)
+    }
+  }
+  assert.equal(parcels.size, 1)
+  assert.equal(trees.size, 2)
+  assert.equal(collection.features.length, parcels.size + trees.size)
+  for (const { properties } of collection.features) assert.ok(parcels.has(properties.parcelId))
+
+  function checkPosition(position) {
+    assert.equal(position.length, 2)
+    const [longitude, latitude] = position
+    assert.ok(Number.isFinite(longitude) && longitude >= -180 && longitude <= 180)
+    assert.ok(Number.isFinite(latitude) && latitude >= -90 && latitude <= 90)
+    assert.ok(longitude < 0 && latitude > 0, 'exemple WGS84 autour de Meknès')
+  }
+})
+
+test('React affiche le masque et la carte de démonstration', async () => {
+  const vite = await createServer({ server: { middlewareMode: true, ws: false }, appType: 'custom' })
+  try {
+    const { CrownsPage } = await vite.ssrLoadModule('/src/features/crowns/CrownsPage.tsx')
+    const html = renderToStaticMarkup(createElement(CrownsPage))
+    assert.match(html, /<h1>Couronnes et carte<\/h1>/)
+    assert.match(html, /type="checkbox" checked=""/)
+    assert.match(html, /class="crown-mask"/)
+    assert.match(html, /aria-label="Carte Leaflet de la parcelle de démonstration"/)
+  } finally {
+    await vite.close()
+  }
+})

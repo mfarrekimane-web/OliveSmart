@@ -11,7 +11,11 @@ Spring Boot reçoit la photo sur le port local 8081, la dépose dans MinIO et pl
 
 Consultez [l’état du worker](http://127.0.0.1:8000/health) et, au besoin, `docker compose logs tree-detection-service olive-vision-worker`. Le fichier des poids est monté en lecture seule. MinIO et RabbitMQ utilisent des identifiants locaux pour le développement et restent sur le réseau Docker. Le [README du worker](comptage/README.md) décrit le contrat gRPC et les tests directs.
 
-## Premier pipeline Jenkins
+## Couronnes et carte
+
+L’onglet **Couronnes et carte** montre le masque d’exemple et une parcelle fictive sur Leaflet. Le [socle couronnes et inventaire](segmentation/README.md) décrit PostGIS, le contrat gRPC et le fichier des poids U-Net à récupérer.
+
+## Pipeline Jenkins
 
 Le fichier [Jenkinsfile](Jenkinsfile) récupère le dépôt, installe les dépendances React à partir de `package-lock.json`, compile TypeScript et React, puis archive `frontend/dist/`.
 

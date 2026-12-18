@@ -1,0 +1,26 @@
+syntax = "proto3";
+
+package olivesmart.segmentation.v1;
+
+option java_package = "org.olivesmart.segmentation.v1";
+option java_multiple_files = true;
+
+service SegmentationService {
+  rpc SegmentCrowns(SegmentCrownsRequest) returns (SegmentCrownsResponse);
+}
+
+message SegmentCrownsRequest {
+  string parcel_id = 1;
+  string job_id = 2;
+  string image_object_key = 3; // Clé MinIO de l'image du job, dans le bucket configuré.
+}
+
+message SegmentCrownsResponse {
+  string parcel_id = 1;
+  string job_id = 2;
+  // Clé MinIO d'un PNG binaire : 0 pour le fond et 255 pour la couronne.
+  string mask_object_key = 3;
+  // Dimensions du PNG, alignées sur l'image reçue par le job.
+  uint32 image_width = 4;
+  uint32 image_height = 5;
+}

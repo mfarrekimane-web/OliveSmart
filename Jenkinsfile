@@ -32,6 +32,12 @@ pipeline {
                 }
             }
         }
+
+        stage('Tester la carte et la segmentation') {
+            steps {
+                sh 'bash ci/test-carte-segmentation.sh'
+            }
+        }
     }
 
     post {

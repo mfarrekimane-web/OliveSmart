@@ -68,6 +68,22 @@ services:
       - "127.0.0.1:${OLIVESMART_DETECTION_PORT:-8081}:8080"
     restart: on-failure
 
+  postgis:
+    image: postgis/postgis:16-3.5
+    environment:
+      POSTGRES_DB: ${OLIVESMART_POSTGIS_DB:-olivesmart}
+      POSTGRES_USER: ${OLIVESMART_POSTGIS_USER:-olivesmart}
+      POSTGRES_PASSWORD: ${OLIVESMART_POSTGIS_PASSWORD:-olivesmart-dev-password}
+    volumes:
+      - postgis-data:/var/lib/postgresql/data
+      - ./inventaire/sql/01-inventaire.sql:/docker-entrypoint-initdb.d/20-inventaire.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\""]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+
 volumes:
   minio-data:
   rabbitmq-data:
+  postgis-data:
