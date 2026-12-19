@@ -48,6 +48,32 @@ pipeline {
             }
         }
 
+        stage('Tester le service de comptage Spring Boot') {
+            tools {
+                maven 'Maven 3.9'
+            }
+            steps {
+                sh 'mvn -B -ntp -f detection/pom.xml test'
+            }
+            post {
+                always {
+                    junit testResults: 'detection/target/surefire-reports/TEST-*.xml', allowEmptyResults: true
+                }
+            }
+        }
+
+        stage('Tester le worker Python') {
+            steps {
+                dir('comptage') {
+                    sh """
+                        python3 -m venv .venv
+                        .venv/bin/python -m pip install --disable-pip-version-check 'Pillow>=10'
+                        .venv/bin/python -m unittest discover -s tests -v
+                    """
+                }
+            }
+        }
+
         stage('Tester la carte et la segmentation') {
             steps {
                 sh 'bash ci/test-carte-segmentation.sh'
