@@ -105,7 +105,7 @@ export function CountingPage({ getAccessToken }: Props) {
           <form onSubmit={submit}>
             <label htmlFor="parcel">Identifiant de la parcelle</label>
             <input id="parcel" value={parcelId} onChange={event => setParcelId(event.target.value)}
-              placeholder="Ex. parcelle-01" required maxLength={120} disabled={busy} />
+              placeholder="Ex. parcelle-01" required maxLength={100} disabled={busy} />
             <div className={`dropzone ${dragging ? 'dragging' : ''}`} onDragOver={event => {
               event.preventDefault()
               if (!busy) setDragging(true)
@@ -121,7 +121,9 @@ export function CountingPage({ getAccessToken }: Props) {
               <span id="photo-hint">{file ? file.name : 'ou dépose-la ici · JPG ou PNG · 20 Mio max.'}</span>
             </div>
             {error && <p className="error" role="alert">{error}</p>}
-            <button className="primary" type="submit" disabled={busy || !file || !parcelId.trim()}>
+            {!busy && file && !parcelId.trim() && <p id="counting-hint">Saisis l’identifiant de la parcelle pour lancer le comptage.</p>}
+            <button className="primary" type="submit" disabled={busy || !file || !parcelId.trim()}
+              aria-describedby={file && !parcelId.trim() ? 'counting-hint' : undefined}>
               {busy ? statusText[status] : 'Lancer le comptage'}
             </button>
           </form>

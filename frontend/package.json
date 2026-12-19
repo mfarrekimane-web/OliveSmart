@@ -14,6 +14,8 @@
     "react-dom": "^19.2.0"
   },
   "devDependencies": {
+    "@grpc/grpc-js": "1.14.7",
+    "@grpc/proto-loader": "0.8.1",
     "@types/leaflet": "^1.9.23",
     "@types/node": "^24.0.0",
     "@types/react": "^19.2.0",

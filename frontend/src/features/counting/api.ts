@@ -49,12 +49,12 @@ async function request<T>(url: string, init: RequestInit, token?: AccessToken): 
 function pause(signal: AbortSignal): Promise<void> {
   if (signal.aborted) return Promise.reject(signal.reason)
   return new Promise((resolve, reject) => {
-    const timer = window.setTimeout(() => {
+    const timer = setTimeout(() => {
       signal.removeEventListener('abort', cancel)
       resolve()
     }, 900)
     const cancel = () => {
-      window.clearTimeout(timer)
+      clearTimeout(timer)
       reject(signal.reason)
     }
     signal.addEventListener('abort', cancel, { once: true })
