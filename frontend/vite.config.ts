@@ -7,6 +7,10 @@ export default defineConfig(({ mode }) => {
     plugins: [react()],
     server: {
       proxy: {
+        '/api/inventory': {
+          target: env.OLIVESMART_INVENTORY_URL || 'http://127.0.0.1:8082',
+          changeOrigin: true,
+        },
         '/api': {
           target: env.OLIVESMART_GATEWAY_URL || 'http://127.0.0.1:8081',
           changeOrigin: true,

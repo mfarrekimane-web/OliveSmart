@@ -4,6 +4,7 @@ import test from 'node:test'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { createServer } from 'vite'
+import { loadParcelInventory } from '../src/features/crowns/inventory.ts'
 
 const exampleUrl = new URL('../src/features/crowns/example.geojson.json', import.meta.url)
 
@@ -47,15 +48,37 @@ test('le GeoJSON décrit une parcelle et ses arbres en longitude/latitude', asyn
 })
 
 test('React affiche le masque et la carte de démonstration', async () => {
-  const vite = await createServer({ server: { middlewareMode: true, ws: false }, appType: 'custom' })
+  const vite = await createServer({
+    optimizeDeps: { noDiscovery: true, include: [] },
+    server: { middlewareMode: true, ws: false },
+    appType: 'custom',
+  })
   try {
     const { CrownsPage } = await vite.ssrLoadModule('/src/features/crowns/CrownsPage.tsx')
     const html = renderToStaticMarkup(createElement(CrownsPage))
     assert.match(html, /<h1>Couronnes et carte<\/h1>/)
     assert.match(html, /type="checkbox" checked=""/)
     assert.match(html, /class="crown-mask"/)
-    assert.match(html, /aria-label="Carte Leaflet de la parcelle de démonstration"/)
+    assert.match(html, /aria-label="Carte Leaflet de la parcelle"/)
+    assert.match(html, /label for="inventory-parcel"/)
+    assert.match(html, /Sans coordonnées/)
   } finally {
     await vite.close()
   }
+})
+
+test('le formulaire lit la liste et le GeoJSON de la parcelle saisie', async () => {
+  const urls = []
+  const trees = [{ treeId: 'sans-gps', longitude: null, latitude: null }]
+  const geojson = { type: 'FeatureCollection', features: [] }
+  const request = async url => {
+    urls.push(url)
+    return Response.json(url.endsWith('/trees') ? trees : geojson)
+  }
+  const signal = new AbortController().signal
+  assert.deepEqual(await loadParcelInventory(' parcelle 1 ', signal, request), { trees, geojson })
+  assert.deepEqual(urls, ['/api/inventory/parcels/parcelle%201/trees', '/api/inventory/parcels/parcelle%201/geojson'])
+  await assert.rejects(() => loadParcelInventory(' ', signal, request), /identifiant/)
+  await assert.rejects(() => loadParcelInventory('abc', signal,
+    async () => Response.json({}, { status: 404 })), /introuvable/)
 })

@@ -1,3 +1,4 @@
 /.env
 /modeles/
 detection/target/
+inventaire/target/

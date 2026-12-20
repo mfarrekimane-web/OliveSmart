@@ -15,6 +15,8 @@ Consultez [l’état du worker](http://127.0.0.1:8000/health) et, au besoin, `do
 
 L’onglet **Couronnes et carte** montre le masque d’exemple et une parcelle fictive sur Leaflet. Le [socle couronnes et inventaire](segmentation/README.md) décrit PostGIS, le contrat gRPC et le fichier des poids U-Net à récupérer.
 
+Pour charger une parcelle enregistrée, démarrer le [service d’inventaire](inventaire/README.md), puis saisir son identifiant dans l’onglet **Couronnes et carte**. Les arbres sans coordonnées apparaissent dans la liste. Le contrôle de ce formulaire et du GeoJSON est exécuté par l’étape **Tester la carte et la segmentation** du Jenkinsfile.
+
 ## Pipeline Jenkins
 
 Le fichier [Jenkinsfile](Jenkinsfile) récupère le dépôt, installe les dépendances React à partir de `package-lock.json`, compile TypeScript et React, puis archive `frontend/dist/`.
@@ -29,5 +31,9 @@ Le fichier [Jenkinsfile](Jenkinsfile) récupère le dépôt, installe les dépen
 Les tests unitaires de comptage s’exécutent en trois étapes. React utilise Node 24, Spring Boot utilise un JDK 21 ou supérieur et l’outil Jenkins nommé exactement **Maven 3.9**, et le worker requiert Python 3 avec le module `venv` sur l’agent Jenkins. Le pipeline installe Pillow. Les tests unitaires fonctionnent sans MinIO, RabbitMQ ou les poids YOLO.
 
 L’étape **Tester le comptage** lance les tests du formulaire. Pour tester aussi l’inférence, démarrez le worker avec ses poids, puis renseignez le paramètre de build `OLIVESMART_COUNTING_GRPC_ADDRESS`. Si Jenkins et le worker sont des conteneurs sur le même réseau Docker, utilisez `olive-vision-worker:50051`. Pour un agent Jenkins installé sur la machine hôte, utilisez `127.0.0.1:50051`.
+
+### Vérifier l’inventaire dans Jenkins
+
+Après publication de la branche à tester, sélectionnez cette branche dans le job. Dans la console du build, l’étape **Tester la carte et la segmentation** exécute `bash ci/test-carte-segmentation.sh`. Le même script se lance localement depuis la racine du dépôt avec Node.js 24 et les dépendances du frontend installées.
 
 Le test gRPC envoie la photo d’exemple du dépôt et vérifie que le total correspond aux rectangles, que les rectangles restent dans la photo et que neuf tuiles ont été traitées. Depuis le dépôt, lancez `bash ci/test-comptage.sh` après l’installation des dépendances React. Définissez la même variable d’adresse pour inclure le vrai modèle. Les variables facultatives `OLIVESMART_COUNTING_GRPC_IMAGE` et `OLIVESMART_COUNTING_EXPECTED` permettent de tester une autre photo et un total attendu.

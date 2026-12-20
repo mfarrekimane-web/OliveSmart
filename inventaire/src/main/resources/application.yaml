@@ -1,0 +1,5 @@
+spring:
+  datasource:
+    url: jdbc:postgresql://${OLIVESMART_POSTGIS_HOST:postgis}:5432/${OLIVESMART_POSTGIS_DB:olivesmart}
+    username: ${OLIVESMART_POSTGIS_USER:olivesmart}
+    password: ${OLIVESMART_POSTGIS_PASSWORD:olivesmart-dev-password}

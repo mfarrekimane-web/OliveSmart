@@ -43,7 +43,7 @@ export function ParcelMap({ geojson }: { geojson: FeatureCollection }) {
   }, [geojson])
 
   return <>
-    <div className="parcel-map" ref={container} role="region" aria-label="Carte Leaflet de la parcelle de démonstration" />
+    <div className="parcel-map" ref={container} role="region" aria-label="Carte Leaflet de la parcelle" />
     {unavailable && <p className="crowns-note" role="status">La carte est indisponible.</p>}
   </>
 }

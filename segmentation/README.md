@@ -19,4 +19,13 @@ L’interface utilise les exemples locaux pendant la préparation du traitement.
 
 ## Poids U-Net
 
-Le notebook entraîne `smp.Unet` avec `encoder_name="resnet34"` et `classes=1`, puis exporte le dictionnaire de poids `unet_resnet34.pt` avec `torch.save(model.state_dict(), ...)`. Récupérer ce fichier depuis l’environnement d’entraînement et le conserver localement sous `modeles/unet_resnet34.pt`. Le montage dans le worker se fera lors du raccordement. Une fois les poids disponibles, vérifier le chargement strict dans cette architecture et la prédiction d’un masque sur une tuile de 512 × 512.
+Le notebook entraîne `smp.Unet` avec `encoder_name="resnet34"` et `classes=1`, puis exporte le dictionnaire de poids `unet_resnet34.pt`. Conserver les poids en local sous `modeles/unet_resnet34.pt`.
+
+L’inférence CPU utilise la normalisation ImageNet et le seuil du notebook. Depuis la racine, dans un environnement Python disposant des dépendances de `segmentation/requirements.txt` :
+
+```bash
+python segmentation/predict.py tuile-512.png masque.png
+python segmentation/predict.py photo-aerienne.jpg masque-photo.png --photo
+```
+
+Avec `--photo`, l’image est traitée à demi-résolution par tuiles. Les bords sont complétés si nécessaire. Le PNG final retrouve les dimensions de la photo et contient les valeurs 0 et 255. Ce traitement local prépare le raccordement au worker gRPC.

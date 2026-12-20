@@ -52,6 +52,16 @@ button:focus-visible, input:focus-visible, a:focus-visible { outline: 3px solid 
 .crown-mask { position: absolute; inset: 0; pointer-events: none; }
 .crown-mask span { position: absolute; border-radius: 50%; background: rgb(178 251 105 / .55); border: 1px solid rgb(235 255 209 / .75); }
 .parcel-map { min-height: 320px; isolation: isolate; background: #edf1e8; }
+.inventory-form, .inventory-trees { padding: 12px 20px 16px; }
+.inventory-form > label { margin-top: 0; }
+.inventory-form > div { display: flex; align-items: stretch; gap: 8px; }
+.inventory-form input { min-width: 0; }
+.inventory-form button { padding: 0 12px; border: 1px solid var(--line); border-radius: 8px; background: #edf4e9; color: var(--deep); }
+.inventory-form .error { margin-top: 8px; }
+.inventory-trees h3 { margin: 0 0 7px; color: var(--deep); font-size: .92rem; }
+.inventory-trees p, .inventory-trees li { color: var(--muted); font-size: .84rem; }
+.inventory-trees ul { list-style: none; margin: 0; padding: 0; }
+.inventory-trees li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 3px 10px; padding-block: 5px; }
 .crowns-note { padding: 0 20px 16px; font-size: .84rem; color: var(--muted); line-height: 1.5; }
 .parcel-map + .crowns-note { padding-top: 13px; }
 .boxes { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }

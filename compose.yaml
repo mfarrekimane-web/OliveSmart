@@ -18,7 +18,8 @@ services:
       - "127.0.0.1:${OLIVESMART_HEALTH_PORT:-8000}:8000"
 
   minio:
-    image: minio/minio@sha256:14cea493d9a34af32f524e538b8346cf79f3321eff8e708c1e2960462bd8936e
+    build: ./storage/minio
+    image: olivesmart-minio:community-2025-10-15
     command: server /data
     environment:
       MINIO_ROOT_USER: ${OLIVESMART_MINIO_USERNAME:-olivesmart}
@@ -26,7 +27,7 @@ services:
     volumes:
       - minio-data:/data
     healthcheck:
-      test: ["CMD", "mc", "ready", "local"]
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:9000/minio/health/ready"]
       interval: 5s
       timeout: 5s
       retries: 12
@@ -61,6 +62,7 @@ services:
       OLIVESMART_MINIO_ENDPOINT: http://minio:9000
       OLIVESMART_MINIO_USERNAME: ${OLIVESMART_MINIO_USERNAME:-olivesmart}
       OLIVESMART_MINIO_PASSWORD: ${OLIVESMART_MINIO_PASSWORD:-olivesmart-dev-password}
+      OLIVESMART_MINIO_BUCKET: ${OLIVESMART_MINIO_BUCKET:-olivesmart-detections}
       SPRING_RABBITMQ_HOST: rabbitmq
       SPRING_RABBITMQ_USERNAME: ${OLIVESMART_RABBITMQ_USERNAME:-olivesmart}
       SPRING_RABBITMQ_PASSWORD: ${OLIVESMART_RABBITMQ_PASSWORD:-olivesmart-dev-password}
@@ -82,6 +84,24 @@ services:
       interval: 5s
       timeout: 5s
       retries: 12
+
+  orchard-inventory-service:
+    build: ./inventaire
+    depends_on:
+      postgis:
+        condition: service_healthy
+      minio:
+        condition: service_healthy
+    environment:
+      OLIVESMART_POSTGIS_DB: ${OLIVESMART_POSTGIS_DB:-olivesmart}
+      OLIVESMART_POSTGIS_USER: ${OLIVESMART_POSTGIS_USER:-olivesmart}
+      OLIVESMART_POSTGIS_PASSWORD: ${OLIVESMART_POSTGIS_PASSWORD:-olivesmart-dev-password}
+      OLIVESMART_MINIO_ENDPOINT: http://minio:9000
+      OLIVESMART_MINIO_USERNAME: ${OLIVESMART_MINIO_USERNAME:-olivesmart}
+      OLIVESMART_MINIO_PASSWORD: ${OLIVESMART_MINIO_PASSWORD:-olivesmart-dev-password}
+      OLIVESMART_MINIO_BUCKET: ${OLIVESMART_MINIO_BUCKET:-olivesmart-detections}
+    ports:
+      - "127.0.0.1:${OLIVESMART_INVENTORY_PORT:-8082}:8080"
 
 volumes:
   minio-data:
