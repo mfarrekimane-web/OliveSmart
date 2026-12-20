@@ -4,6 +4,7 @@ import certain from '../../../../varietes/examples/predict-response-certain.json
 import uncertain from '../../../../varietes/examples/predict-response-incertain.json'
 import { validatePredictionInput } from './prediction'
 import type { VarietyPrediction } from './prediction'
+import { authenticatedFetch } from '../auth/session'
 
 export function VarietyResult({ result }: { result: VarietyPrediction }) {
   const certainResult = result.status === 'certain'
@@ -28,6 +29,7 @@ export function VarietiesPage() {
   const [previews, setPreviews] = useState<string[]>([])
   const [errors, setErrors] = useState<string[]>([])
   const [sample, setSample] = useState<'certain' | 'uncertain'>('certain')
+  const [requestStatus, setRequestStatus] = useState('')
 
   useEffect(() => {
     const urls = photos.map(photo => URL.createObjectURL(photo))
@@ -35,9 +37,25 @@ export function VarietiesPage() {
     return () => urls.forEach(URL.revokeObjectURL)
   }, [photos])
 
-  function submit(event: FormEvent<HTMLFormElement>) {
+  async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    setErrors(validatePredictionInput({ parcelId, treeId, photos }))
+    const input = { parcelId, treeId, photos }
+    const validationErrors = validatePredictionInput(input)
+    setErrors(validationErrors)
+    setRequestStatus('')
+    const endpoint = import.meta.env.VITE_VARIETIES_API_URL
+    if (validationErrors.length || !endpoint) return
+    try {
+      const body = new FormData()
+      body.set('parcelId', parcelId.trim())
+      body.set('treeId', treeId.trim())
+      for (const photo of photos) body.append('photos', photo, photo.name)
+      const response = await authenticatedFetch(endpoint, { method: 'POST', body })
+      if (!response.ok) throw new Error(`HTTP ${response.status}`)
+      setRequestStatus('Prédiction envoyée.')
+    } catch (error) {
+      setRequestStatus(error instanceof Error ? error.message : 'Échec de la requête.')
+    }
   }
 
   const result = (sample === 'certain' ? certain : uncertain) as VarietyPrediction
@@ -62,6 +80,7 @@ export function VarietiesPage() {
             {previews.map((src, index) => <img key={src} src={src} alt={`Aperçu de la photo ${index + 1}`} />)}
           </div>}
           {errors.length > 0 && <ul className="form-errors" role="alert">{errors.map(error => <li key={error}>{error}</li>)}</ul>}
+          {requestStatus && <p role="status">{requestStatus}</p>}
           <button className="primary-button" type="submit">Valider les informations</button>
         </form>
       </section>

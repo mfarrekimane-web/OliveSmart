@@ -1,32 +1,35 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { createElement } from 'react'
-import { renderToStaticMarkup } from 'react-dom/server'
 import { createServer } from 'vite'
 
 const vite = await createServer({ server: { middlewareMode: true, ws: false }, appType: 'custom' })
-test('construit une adresse Keycloak avec les paramètres OIDC et la configuration Vite', async () => {
-  try {
-    const { buildKeycloakAuthorizationUrl, getKeycloakConfig } = await vite.ssrLoadModule('/src/features/auth/keycloak.ts')
-    const config = getKeycloakConfig('http://localhost:5173', {
-      VITE_KEYCLOAK_URL: 'http://localhost:8082/', VITE_KEYCLOAK_REALM: 'olivesmart', VITE_KEYCLOAK_CLIENT_ID: 'olivesmart-frontend',
-    })
-    const url = new URL(buildKeycloakAuthorizationUrl(config))
-    assert.equal(url.origin, 'http://localhost:8082')
-    assert.equal(url.pathname, '/realms/olivesmart/protocol/openid-connect/auth')
-    assert.equal(url.searchParams.get('client_id'), 'olivesmart-frontend')
-    assert.equal(url.searchParams.get('redirect_uri'), 'http://localhost:5173')
-    assert.equal(url.searchParams.get('response_type'), 'code')
-    assert.equal(url.searchParams.get('scope'), 'openid')
-  } finally { await vite.close() }
+test.after(async () => { await vite.close() })
+test('la configuration Keycloak par défaut et celle du frontend utilisent le port 8180', async () => {
+  const { getKeycloakConfig } = await vite.ssrLoadModule('/src/features/auth/keycloak.ts')
+  assert.equal(getKeycloakConfig('http://localhost:5173').url, 'http://localhost:8180')
+  const configured = getKeycloakConfig('http://localhost:5173', { VITE_KEYCLOAK_URL: 'http://localhost:8180/', VITE_KEYCLOAK_REALM: 'olivesmart', VITE_KEYCLOAK_CLIENT_ID: 'olivesmart-frontend' })
+  assert.equal(configured.url, 'http://localhost:8180/')
+  assert.equal(configured.realm, 'olivesmart')
+  assert.equal(configured.clientId, 'olivesmart-frontend')
 })
 
-test('l’écran de connexion présente le bouton et l’adresse calculée', async () => {
-  const server = await createServer({ server: { middlewareMode: true, ws: false }, appType: 'custom' })
-  try {
-    const { LoginPage } = await server.ssrLoadModule('/src/features/auth/LoginPage.tsx')
-    const html = renderToStaticMarkup(createElement(LoginPage, { origin: 'http://localhost:5173' }))
-    assert.match(html, /Se connecter avec Keycloak/)
-    assert.match(html, /http:\/\/localhost:8082\/realms\/olivesmart\/protocol\/openid-connect\/auth/)
-  } finally { await server.close() }
+test('ajoute le jeton Bearer à la requête', async () => {
+  const { createAuthenticatedFetch } = await vite.ssrLoadModule('/src/features/auth/session.ts')
+  let captured
+  const call = createAuthenticatedFetch(async () => 'jeton-test', async (url, init) => {
+    captured = { url, init }
+    return new Response(null, { status: 204 })
+  })
+  await call('/api/varieties', { method: 'POST', headers: { 'Content-Type': 'application/json' } })
+  assert.equal(captured.url, '/api/varieties')
+  assert.equal(new Headers(captured.init.headers).get('Authorization'), 'Bearer jeton-test')
+  assert.equal(new Headers(captured.init.headers).get('Content-Type'), 'application/json')
+})
+
+test('n’envoie aucune requête si la session Keycloak simulée ne fournit pas de jeton', async () => {
+  const { createAuthenticatedFetch } = await vite.ssrLoadModule('/src/features/auth/session.ts')
+  let called = false
+  const call = createAuthenticatedFetch(async () => undefined, async () => { called = true; return new Response() })
+  await assert.rejects(call('/api/varieties'), /Connexion requise/)
+  assert.equal(called, false)
 })

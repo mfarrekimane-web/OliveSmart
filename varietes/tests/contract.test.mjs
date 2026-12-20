@@ -4,6 +4,7 @@ import test from 'node:test'
 
 const examplesUrl = new URL('../examples/', import.meta.url)
 const openapiUrl = new URL('../openapi.yaml', import.meta.url)
+const protoUrl = new URL('../variety.proto', import.meta.url)
 const varieties = new Set(['Haouzia', 'Languedoc', 'Menara'])
 
 async function readExample(name) {
@@ -52,4 +53,22 @@ test('la distribution contient uniquement les variétés prévues', async () => 
     assert.ok(varieties.has(item.variety))
     assert.ok(Number.isInteger(item.count) && item.count >= 0)
   }
+})
+
+test('le contrat gRPC reprend variétés, confiance et statut de l’OpenAPI', async () => {
+  const contract = await readFile(openapiUrl, 'utf8')
+  const proto = await readFile(protoUrl, 'utf8')
+
+  for (const variety of ['Haouzia', 'Languedoc', 'Menara']) {
+    assert.match(contract, new RegExp(variety))
+    assert.match(proto, new RegExp(`\\b${variety.toUpperCase()}\\b`))
+  }
+  assert.match(contract, /confidence:/)
+  assert.match(proto, /float confidence\s*=/)
+  assert.match(contract, /enum:\s*\[certain, variété incertaine\]/)
+  assert.match(proto, /CERTAIN\s*=/)
+  assert.match(proto, /VARIETY_UNCERTAIN\s*=/)
+  assert.match(proto, /string tree_id\s*=/)
+  assert.match(proto, /string parcel_id\s*=/)
+  assert.match(proto, /repeated bytes photos\s*=/)
 })

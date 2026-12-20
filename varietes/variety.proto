@@ -1,0 +1,41 @@
+syntax = "proto3";
+
+package olivesmart.varieties.v1;
+
+option java_package = "org.olivesmart.varieties.v1";
+option java_multiple_files = true;
+
+service VarietyClassificationService {
+  rpc ClassifyTree(ClassifyTreeRequest) returns (ClassifyTreeResponse);
+}
+
+message ClassifyTreeRequest {
+  string tree_id = 1;
+  string parcel_id = 2;
+  // Plusieurs photos JPEG ou PNG rapprochées du même arbre.
+  repeated bytes photos = 3;
+}
+
+enum Variety {
+  VARIETY_UNSPECIFIED = 0;
+  HAOUZIA = 1;
+  LANGUEDOC = 2;
+  MENARA = 3;
+}
+
+enum PredictionStatus {
+  PREDICTION_STATUS_UNSPECIFIED = 0;
+  CERTAIN = 1;
+  VARIETY_UNCERTAIN = 2;
+}
+
+message ClassifyTreeResponse {
+  string tree_id = 1;
+  string parcel_id = 2;
+  Variety variety = 3;
+  // Probabilité calibrée entre 0 et 1.
+  float confidence = 4;
+  // VARIETY_UNCERTAIN quand confidence est sous le seuil calibré.
+  PredictionStatus status = 5;
+  float confidence_threshold = 6;
+}

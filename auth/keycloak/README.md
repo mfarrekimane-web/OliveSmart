@@ -20,7 +20,7 @@ leurs mots de passe de développement de façon interactive avec `kcadm.sh`
 (l'option `--password` invite à saisir le mot de passe) :
 
 ```sh
-kcadm.sh config credentials --server http://localhost:8082 --realm master --user "$KEYCLOAK_ADMIN"
+kcadm.sh config credentials --server http://localhost:8180 --realm master --user "$KEYCLOAK_ADMIN"
 kcadm.sh set-password -r olivesmart --username agriculteur-a
 kcadm.sh set-password -r olivesmart --username agriculteur-b
 ```
@@ -42,11 +42,11 @@ Ajouter ce service sans modifier le fichier dans le cadre de cette tâche :
       KC_BOOTSTRAP_ADMIN_USERNAME: ${KEYCLOAK_ADMIN:-admin}
       KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:?Définir KEYCLOAK_ADMIN_PASSWORD dans .env}
     ports:
-      - "127.0.0.1:8082:8080"
+      - "127.0.0.1:8180:8080"
     volumes:
       - ./auth/keycloak/realm-olivesmart.json:/opt/keycloak/data/import/realm-olivesmart.json:ro
 ```
 
-Le port hôte proposé est `8082`. Copier `.env.example` vers le `.env` racine
+Le port hôte proposé est `8180`. Copier `.env.example` vers le `.env` racine
 (non suivi par Git) puis y définir `KEYCLOAK_ADMIN_PASSWORD` avant le
 démarrage ; ne jamais mettre sa valeur dans un fichier suivi.
