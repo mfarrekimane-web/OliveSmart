@@ -22,6 +22,8 @@ type AccessToken = () => string | Promise<string>
 const path = '/api/detections/jobs'
 const MAX_WAIT_MS = 120_000
 
+class CountingConnectionError extends Error {}
+
 async function request<T>(url: string, init: RequestInit, token?: AccessToken): Promise<T> {
   const headers = new Headers(init.headers)
   headers.set('Accept', 'application/json')
@@ -33,13 +35,16 @@ async function request<T>(url: string, init: RequestInit, token?: AccessToken): 
     response = await fetch(url, { ...init, headers })
   } catch (error) {
     if (init.signal?.aborted) throw error
-    throw new Error('La passerelle OliveSmart est inaccessible. Vérifie que le backend est démarré.')
+    throw new CountingConnectionError('La passerelle OliveSmart est inaccessible. Vérifie que le backend est démarré.')
   }
   if (response.status === 401 || response.status === 403) {
     throw new Error('Connecte-toi avec un compte autorisé à accéder à cette parcelle.')
   }
   if (response.status === 413) throw new Error('La photo dépasse la taille acceptée par le serveur.')
-  if (response.status >= 500 || (response.ok && !response.headers.get('content-type')?.includes('application/json'))) {
+  if (response.status >= 500) {
+    throw new CountingConnectionError('Le service de comptage est indisponible. Vérifie la connexion à la passerelle.')
+  }
+  if (response.ok && !response.headers.get('content-type')?.includes('application/json')) {
     throw new Error('Le service de comptage est indisponible. Vérifie la connexion à la passerelle.')
   }
   if (!response.ok) throw new Error(`La demande a été refusée (HTTP ${response.status}). Vérifie la photo et la parcelle.`)
@@ -80,7 +85,14 @@ export async function countTrees(
 
     const jobPath = `${path}/${encodeURIComponent(created.id)}`
     while (!requestSignal.aborted) {
-      const job = await request<Job>(jobPath, { signal: requestSignal }, token)
+      let job: Job
+      try {
+        job = await request<Job>(jobPath, { signal: requestSignal }, token)
+      } catch (error) {
+        if (!(error instanceof CountingConnectionError)) throw error
+        await pause(requestSignal)
+        continue
+      }
       switch (job.status) {
         case 'FAILED':
           throw new Error(job.error || 'Le modèle n’a pas pu traiter cette image.')

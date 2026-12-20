@@ -1,8 +1,10 @@
 package org.olivesmart.detection;
 
 import com.google.protobuf.ByteString;
+import io.grpc.Status;
 import io.grpc.StatusRuntimeException;
 import org.olivesmart.counting.v1.CountTreesRequest;
+import org.olivesmart.counting.v1.CountTreesResponse;
 import org.olivesmart.counting.v1.CountingServiceGrpc.CountingServiceBlockingStub;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -97,7 +99,7 @@ class DetectionJobs {
         var request = CountTreesRequest.newBuilder().setImage(ByteString.copyFrom(storage.readImage(id))).build();
         DetectionJob finished;
         try {
-            var response = worker.withWaitForReady().withDeadlineAfter(120, TimeUnit.SECONDS).countTrees(request);
+            var response = countWhenWorkerAvailable(request);
             finished = new DetectionJob(job.parcelId(), COMPLETED, DetectionJob.Result.from(response), null);
         } catch (StatusRuntimeException error) {
             LOG.warn("Échec du comptage {} ({})", id, error.getStatus());
@@ -109,5 +111,21 @@ class DetectionJobs {
             finished = new DetectionJob(job.parcelId(), FAILED, null, explanation);
         }
         storage.saveJob(id, finished);
+    }
+
+    private CountTreesResponse countWhenWorkerAvailable(CountTreesRequest request) throws InterruptedException {
+        var client = worker.withWaitForReady().withDeadlineAfter(120, TimeUnit.SECONDS);
+        while (true) {
+            try {
+                return client.countTrees(request);
+            } catch (StatusRuntimeException error) {
+                if (error.getStatus().getCode() != Status.Code.RESOURCE_EXHAUSTED) {
+                    throw error;
+                }
+                // RabbitMQ peut relivrer un job pendant que le worker termine le précédent appel.
+                // Le même délai gRPC borne toutes les tentatives.
+                TimeUnit.MILLISECONDS.sleep(500);
+            }
+        }
     }
 }

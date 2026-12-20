@@ -55,3 +55,20 @@ test('explique le refus d’accès à la parcelle', async t => {
   t.mock.method(globalThis, 'fetch', async () => new Response(null, { status: 403 }))
   await assert.rejects(run(), /compte autorisé/)
 })
+
+test('reprend le suivi après une coupure sans renvoyer la photo', async t => {
+  const responses = [
+    Response.json({ id: 'job-1' }),
+    new TypeError('Connexion coupée'),
+    new Response(null, { status: 503 }),
+    Response.json({ status: 'COMPLETED', result }),
+  ]
+  const requests = t.mock.method(globalThis, 'fetch', async () => {
+    const response = responses.shift()
+    if (response instanceof Error) throw response
+    return response
+  })
+
+  assert.deepEqual(await run(), result)
+  assert.deepEqual(requests.mock.calls.map(call => call.arguments[1].method ?? 'GET'), ['POST', 'GET', 'GET', 'GET'])
+})

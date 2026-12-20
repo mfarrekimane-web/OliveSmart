@@ -23,6 +23,8 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.RETURNS_SELF;
 import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static org.olivesmart.detection.DetectionJob.Status.*;
@@ -93,6 +95,20 @@ class DetectionJobsTest {
         jobs.count(id.toString());
 
         verifyNoInteractions(worker, queue);
+    }
+
+    @Test
+    void retriesWhenTheWorkerIsStillBusyAfterRedelivery() throws Exception {
+        byte[] image = arrangePendingJob();
+        var request = CountTreesRequest.newBuilder().setImage(ByteString.copyFrom(image)).build();
+        var response = CountTreesResponse.newBuilder().setImageWidth(100).setImageHeight(80).setTileCount(9).build();
+        when(worker.countTrees(request)).thenThrow(Status.RESOURCE_EXHAUSTED.asRuntimeException()).thenReturn(response);
+
+        jobs.count(id.toString());
+
+        verify(worker, times(2)).countTrees(request);
+        verify(worker).withDeadlineAfter(120, TimeUnit.SECONDS);
+        verify(storage).saveJob(id, new DetectionJob(PARCEL, COMPLETED, DetectionJob.Result.from(response), null));
     }
 
     private byte[] arrangePendingJob() throws Exception {
