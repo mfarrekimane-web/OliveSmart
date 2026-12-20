@@ -47,3 +47,12 @@ test('affiche les exemples certain et variété incertaine', async () => {
   } finally { await server.close() }
 })
 
+test('rend le champ photos avec sélection multiple et les formats acceptés', async () => {
+  const server = await createServer({ server: { middlewareMode: true, ws: false }, appType: 'custom' })
+  try {
+    const { VarietiesPage } = await server.ssrLoadModule('/src/features/varieties/VarietiesPage.tsx')
+    const html = renderToStaticMarkup(createElement(VarietiesPage))
+    assert.match(html, /<input[^>]*id="variety-photos"[^>]*type="file"[^>]*accept="image\/jpeg,image\/png"[^>]*multiple(?:=""|\s|>)/)
+  } finally { await server.close() }
+})
+
