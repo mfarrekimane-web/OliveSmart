@@ -1,4 +1,5 @@
 /.env
 /modeles/
 detection/target/
+api-gateway/target/
 inventaire/target/
