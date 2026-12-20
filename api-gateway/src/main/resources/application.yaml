@@ -1,0 +1,28 @@
+server:
+  port: ${SERVER_PORT:8080}
+
+spring:
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          issuer-uri: ${OLIVESMART_KEYCLOAK_ISSUER:http://localhost:8180/realms/olivesmart}
+  cloud:
+    gateway:
+      routes:
+        - id: detection
+          uri: ${OLIVESMART_DETECTION_URI:http://localhost:8081}
+          predicates:
+            - Path=/api/detections/**
+        - id: inventory
+          uri: ${OLIVESMART_INVENTORY_URI:http://localhost:8082}
+          predicates:
+            - Path=/api/inventory/**
+        - id: varieties-predict
+          uri: ${OLIVESMART_VARIETIES_URI:http://localhost:8083}
+          predicates:
+            - Path=/api/varieties/**
+        - id: varieties-orchards
+          uri: ${OLIVESMART_VARIETIES_URI:http://localhost:8083}
+          predicates:
+            - Path=/api/orchards/**
