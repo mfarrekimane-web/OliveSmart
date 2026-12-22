@@ -3,10 +3,18 @@ name: olivesmart
 services:
   olive-vision-worker:
     build:
-      context: ./comptage
+      context: .
+      dockerfile: comptage/Dockerfile
     environment:
       OLIVESMART_MODEL_PATH: /models/${OLIVESMART_MODEL_FILENAME:-best.pt}
+      OLIVESMART_SEGMENTATION_WEIGHTS: /segmentation-models/unet_resnet34.pt
+      OLIVESMART_SEGMENTATION_ADDRESS: 0.0.0.0:50052
+      OLIVESMART_MINIO_ENDPOINT: http://minio:9000
+      OLIVESMART_MINIO_USERNAME: ${OLIVESMART_MINIO_USERNAME:-olivesmart}
+      OLIVESMART_MINIO_PASSWORD: ${OLIVESMART_MINIO_PASSWORD:-olivesmart-dev-password}
+      OLIVESMART_MINIO_BUCKET: ${OLIVESMART_MINIO_BUCKET:-olivesmart-detections}
     volumes:
+      - "${OLIVESMART_SEGMENTATION_MODELS:-./modeles}:/segmentation-models:ro"
       - type: bind
         source: ${OLIVESMART_WEIGHTS:-./modeles/best.pt}
         target: /models/${OLIVESMART_MODEL_FILENAME:-best.pt}
@@ -86,13 +94,16 @@ services:
       retries: 12
 
   orchard-inventory-service:
-    build: ./inventaire
+    build:
+      context: .
+      dockerfile: inventaire/Dockerfile
     depends_on:
       postgis:
         condition: service_healthy
       minio:
         condition: service_healthy
     environment:
+      OLIVESMART_SEGMENTATION_WORKER: ${OLIVESMART_SEGMENTATION_WORKER:-olive-vision-worker:50052}
       OLIVESMART_POSTGIS_DB: ${OLIVESMART_POSTGIS_DB:-olivesmart}
       OLIVESMART_POSTGIS_USER: ${OLIVESMART_POSTGIS_USER:-olivesmart}
       OLIVESMART_POSTGIS_PASSWORD: ${OLIVESMART_POSTGIS_PASSWORD:-olivesmart-dev-password}

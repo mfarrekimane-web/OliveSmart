@@ -1,0 +1,10 @@
+**
+!comptage/
+!comptage/*.py
+!comptage/*.proto
+!comptage/requirements*.txt
+!segmentation/
+!segmentation/predict.py
+!segmentation/serve.py
+!segmentation/segmentation.proto
+!segmentation/requirements.txt

@@ -21,6 +21,7 @@ export function CountingPage({ getAccessToken }: Props) {
   const [parcelId, setParcelId] = useState('')
   const [showExample, setShowExample] = useState(true)
   const [result, setResult] = useState<CountingResult>()
+  const [jobId, setJobId] = useState('')
   const [status, setStatus] = useState<Status>('idle')
   const [error, setError] = useState('')
   const [dragging, setDragging] = useState(false)
@@ -71,7 +72,7 @@ export function CountingPage({ getAccessToken }: Props) {
     setError('')
     setStatus('uploading')
     try {
-      setResult(await countTrees(file, parcelId.trim(), controller.signal, setStatus, getAccessToken))
+      setResult(await countTrees(file, parcelId.trim(), controller.signal, setStatus, getAccessToken, setJobId))
       setStatus('COMPLETED')
     } catch (failure) {
       if (controller.signal.aborted) return
@@ -152,6 +153,7 @@ export function CountingPage({ getAccessToken }: Props) {
               </div>}
             </div>
           ) : <p className="empty">L’aperçu de ta photo s’affichera ici.</p>}
+          {result && !showExample && jobId && <p className="crowns-note">Identifiant du comptage <code>{jobId}</code></p>}
           {displayed && <div className="result-footer">
             <label><input type="checkbox" checked={showBoxes} onChange={event => setShowBoxes(event.target.checked)} /> Afficher les rectangles</label>
             <span>{displayed.tileCount} tuiles analysées</span>

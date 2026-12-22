@@ -72,6 +72,7 @@ export async function countTrees(
   signal: AbortSignal,
   onStatus: (status: 'PENDING' | 'RUNNING') => void,
   token?: AccessToken,
+  onJobCreated?: (id: string) => void,
 ): Promise<CountingResult> {
   const form = new FormData()
   form.set('image', photo)
@@ -82,6 +83,7 @@ export async function countTrees(
   try {
     const created = await request<{ id: string }>(path, { method: 'POST', body: form, signal: requestSignal }, token)
     if (typeof created.id !== 'string' || !created.id.trim()) throw new Error('La passerelle n’a pas fourni d’identifiant de traitement.')
+    onJobCreated?.(created.id)
 
     const jobPath = `${path}/${encodeURIComponent(created.id)}`
     while (!requestSignal.aborted) {

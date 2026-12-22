@@ -4,8 +4,8 @@ import type { FeatureCollection } from 'geojson'
 import countingExample from '../counting/example.json'
 import geojsonExample from './example.geojson.json'
 import { ParcelMap } from './ParcelMap'
-import { loadParcelInventory } from './inventory'
-import type { InventoryTree } from './inventory'
+import { loadCrownMask, loadParcelInventory, segmentationUrl, segmentCountingJob } from './inventory'
+import type { CrownMask, InventoryTree } from './inventory'
 
 const parcel = geojsonExample as FeatureCollection
 const exampleTrees: InventoryTree[] = [
@@ -17,12 +17,16 @@ const exampleTrees: InventoryTree[] = [
 export function CrownsPage() {
   const [showMask, setShowMask] = useState(true)
   const [parcelId, setParcelId] = useState('')
+  const [jobId, setJobId] = useState('')
+  const [mask, setMask] = useState<CrownMask | null>(null)
   const [inventory, setInventory] = useState<{ parcelId: string; trees: InventoryTree[]; geojson: FeatureCollection } | null>(null)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
   const pending = useRef<AbortController | null>(null)
   const { imageWidth, imageHeight, detections } = countingExample
   const trees = inventory?.trees ?? exampleTrees
+  const located = trees.filter(tree => tree.latitude !== null && tree.longitude !== null).length
+  const maskUrl = inventory && mask ? segmentationUrl(inventory.parcelId, mask.jobId) : null
 
   useEffect(() => () => pending.current?.abort(), [])
 
@@ -34,8 +38,15 @@ export function CrownsPage() {
     setLoading(true)
     setError('')
     try {
-      const next = await loadParcelInventory(parcelId, request.signal)
-      if (!request.signal.aborted) setInventory({ ...next, parcelId: parcelId.trim() })
+      const id = parcelId.trim()
+      const [next, nextMask] = await Promise.all([
+        loadParcelInventory(id, request.signal), loadCrownMask(id, request.signal),
+      ])
+      if (!request.signal.aborted) {
+        setInventory({ ...next, parcelId: id })
+        setMask(nextMask)
+        setJobId('')
+      }
     } catch (failure) {
       if (!request.signal.aborted) {
         setError(failure instanceof Error ? failure.message : 'Inventaire indisponible.')
@@ -45,13 +56,41 @@ export function CrownsPage() {
     }
   }
 
+  async function launchSegmentation(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (!inventory || loading) return
+    const id = inventory.parcelId
+    const request = new AbortController()
+    pending.current = request
+    setLoading(true)
+    setError('')
+    try {
+      const nextMask = await segmentCountingJob(id, jobId, request.signal)
+      const next = await loadParcelInventory(id, request.signal)
+      if (!request.signal.aborted) {
+        setMask(nextMask)
+        setShowMask(true)
+        setInventory({ ...next, parcelId: id })
+      }
+    } catch (failure) {
+      if (!request.signal.aborted) {
+        setError(failure instanceof Error ? failure.message : 'Segmentation indisponible.')
+      }
+    } finally {
+      if (!request.signal.aborted) setLoading(false)
+    }
+  }
+
   return <main className="shell main">
     <h1>Couronnes et carte</h1>
-    <p className="intro">Visualiser le masque de démonstration et consulter l’inventaire d’une parcelle.</p>
+    <p className="intro">Visualiser les couronnes segmentées et consulter l’inventaire d’une parcelle.</p>
     <div className="crowns-layout">
       <section className="card result-card" aria-labelledby="crown-mask-title">
         <div className="result-header"><h2 id="crown-mask-title">Masque de couronnes</h2></div>
-        <div className="photo">
+        {maskUrl ? <div className="photo segmentation-photo">
+          <img src={maskUrl + '/photo'} alt="Photo aérienne du comptage" width={mask?.imageWidth} height={mask?.imageHeight} />
+          {showMask && <img className="segmentation-overlay" src={maskUrl + '/mask'} alt="Masque U-Net des couronnes" />}
+        </div> : !inventory ? <div className="photo">
           <img src="./exemple-oliveraie.jpg" alt="Vue aérienne de l’oliveraie utilisée comme exemple" />
           {showMask && <div className="crown-mask" aria-hidden="true">
             {detections.map(({ xMin, yMin, xMax, yMax }, index) => <span key={index} style={{
@@ -61,11 +100,18 @@ export function CrownsPage() {
               height: `${(yMax - yMin) / imageHeight * 100}%`,
             }} />)}
           </div>}
-        </div>
+        </div> : <p className="crowns-note">Aucun masque enregistré pour cette parcelle.</p>}
         <div className="result-footer">
-          <label><input type="checkbox" checked={showMask} onChange={event => setShowMask(event.target.checked)} /> Afficher le masque</label>
+          {(maskUrl || !inventory) && <label><input type="checkbox" checked={showMask} onChange={event => setShowMask(event.target.checked)} /> Afficher le masque</label>}
         </div>
-        <p className="crowns-note">Ellipses indicatives construites à partir des rectangles de l’exemple.</p>
+        {inventory ? <form className="inventory-form" onSubmit={launchSegmentation}>
+          <label htmlFor="segmentation-job">Identifiant du comptage terminé</label>
+          <div>
+            <input id="segmentation-job" value={jobId} onChange={event => setJobId(event.target.value)} required />
+            <button type="submit" disabled={loading || !jobId.trim()}>Segmenter</button>
+          </div>
+          {loading && jobId.trim() && <p role="status">Traitement du comptage en cours…</p>}
+        </form> : <p className="crowns-note">Ellipses indicatives construites à partir des rectangles de l’exemple.</p>}
       </section>
       <section className="card result-card" aria-labelledby="crown-map-title">
         <div className="result-header"><h2 id="crown-map-title">Carte de la parcelle</h2></div>
@@ -80,6 +126,7 @@ export function CrownsPage() {
         <ParcelMap geojson={inventory?.geojson ?? parcel} />
         <div className="inventory-trees" aria-live="polite">
           <h3>{inventory ? `Arbres de la parcelle ${inventory.parcelId}` : 'Arbres de démonstration'}</h3>
+          <p>{trees.length} au total · {located} sur la carte · {trees.length - located} sans coordonnées</p>
           {trees.length === 0 ? <p>Aucun arbre enregistré.</p> : <ul>
             {trees.map(tree => <li key={tree.treeId}>
               <strong>{tree.treeId}</strong>
@@ -89,6 +136,6 @@ export function CrownsPage() {
         </div>
       </section>
     </div>
-    <p className="credit">Photo d’exemple provenant du jeu <a href="https://huggingface.co/datasets/Project-AgML/olive_tree_crown_detection">OliveTreeCrownsDb · CC BY 4.0</a>.</p>
+    {!inventory && <p className="credit">Photo d’exemple provenant du jeu <a href="https://huggingface.co/datasets/Project-AgML/olive_tree_crown_detection">OliveTreeCrownsDb · CC BY 4.0</a>.</p>}
   </main>
 }

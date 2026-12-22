@@ -62,6 +62,7 @@ test('React affiche le masque et la carte de démonstration', async () => {
     assert.match(html, /aria-label="Carte Leaflet de la parcelle"/)
     assert.match(html, /label for="inventory-parcel"/)
     assert.match(html, /Sans coordonnées/)
+    assert.match(html, /3 au total · 2 sur la carte · 1 sans coordonnées/)
   } finally {
     await vite.close()
   }

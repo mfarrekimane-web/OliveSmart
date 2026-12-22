@@ -48,6 +48,8 @@ button:focus-visible, input:focus-visible, a:focus-visible { outline: 3px solid 
 .count span { font-size: .83rem; }
 .photo { position: relative; background: #edf1e8; }
 .photo img { display: block; width: 100%; height: auto; }
+.segmentation-photo { isolation: isolate; }
+.photo img.segmentation-overlay { position: absolute; inset: 0; height: 100%; opacity: .65; mix-blend-mode: screen; }
 .crowns-layout { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; gap: 22px; margin-top: 31px; }
 .crown-mask { position: absolute; inset: 0; pointer-events: none; }
 .crown-mask span { position: absolute; border-radius: 50%; background: rgb(178 251 105 / .55); border: 1px solid rgb(235 255 209 / .75); }

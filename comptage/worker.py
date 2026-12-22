@@ -83,7 +83,7 @@ async def lifespan(app):
         raise RuntimeError("Le modèle doit avoir la seule classe olive_tree.")
 
     adresse = os.environ.get("OLIVESMART_GRPC_ADDRESS", "127.0.0.1:50051")
-    with ThreadPoolExecutor(max_workers=1) as pool:
+    with ThreadPoolExecutor(max_workers=1) as pool, ThreadPoolExecutor(max_workers=1) as segmentation_pool:
         serveur = grpc.server(
             pool,
             options=[("grpc.max_receive_message_length", MAX_IMAGE_BYTES + 1024)],
@@ -92,12 +92,28 @@ async def lifespan(app):
         counting_pb2_grpc.add_CountingServiceServicer_to_server(
             CountingService(modele, appareil), serveur,
         )
+        segmentation_weights = os.environ.get("OLIVESMART_SEGMENTATION_WEIGHTS")
+        segmentation_server = None
+        if segmentation_weights and Path(segmentation_weights).is_file():
+            from serve import register_segmentation
+
+            segmentation_server = grpc.server(segmentation_pool)
+            register_segmentation(segmentation_server, segmentation_weights)
+            segmentation_address = os.environ.get("OLIVESMART_SEGMENTATION_ADDRESS", "127.0.0.1:50052")
+            segmentation_server.add_insecure_port(segmentation_address)
+        elif segmentation_weights:
+            LOG.warning("Poids U-Net absents, segmentation indisponible : %s", segmentation_weights)
         serveur.add_insecure_port(adresse)
         serveur.start()
         LOG.info("Comptage gRPC prêt sur %s", adresse)
         try:
+            if segmentation_server:
+                segmentation_server.start()
+                LOG.info("Segmentation gRPC prête sur %s", segmentation_address)
             yield
         finally:
+            if segmentation_server:
+                segmentation_server.stop(grace=15).wait()
             serveur.stop(grace=15).wait()
 
 

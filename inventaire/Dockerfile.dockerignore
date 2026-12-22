@@ -1,0 +1,7 @@
+**
+!inventaire/
+!inventaire/pom.xml
+!inventaire/src/
+!inventaire/src/**
+!segmentation/
+!segmentation/segmentation.proto

@@ -1,4 +1,8 @@
 spring:
+  sql:
+    init:
+      mode: always
+      schema-locations: classpath:segmentation-schema.sql
   datasource:
     url: jdbc:postgresql://${OLIVESMART_POSTGIS_HOST:postgis}:5432/${OLIVESMART_POSTGIS_DB:olivesmart}
     username: ${OLIVESMART_POSTGIS_USER:olivesmart}

@@ -6,6 +6,36 @@ export interface InventoryTree {
   latitude: number | null
 }
 
+export interface CrownMask {
+  jobId: string
+  imageWidth: number
+  imageHeight: number
+}
+
+export function segmentationUrl(parcelId: string, jobId: string): string {
+  const parcel = '/api/inventory/parcels/' + encodeURIComponent(parcelId)
+  return parcel + '/counting-jobs/' + encodeURIComponent(jobId) + '/segmentation'
+}
+
+export async function loadCrownMask(parcelId: string, signal: AbortSignal): Promise<CrownMask | null> {
+  const response = await fetch('/api/inventory/parcels/' + encodeURIComponent(parcelId) + '/segmentation', { signal })
+  if (response.status === 204) return null
+  if (!response.ok) throw new Error('Le masque enregistré est indisponible.')
+  return response.json()
+}
+
+export async function segmentCountingJob(parcelId: string, jobId: string, signal: AbortSignal): Promise<CrownMask> {
+  const id = jobId.trim()
+  if (!/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(id)) {
+    throw new Error('Saisis l’identifiant complet du comptage.')
+  }
+  const response = await fetch(segmentationUrl(parcelId, id), { method: 'POST', signal })
+  if (response.status === 404) throw new Error('La photo ou le comptage est introuvable.')
+  if (response.status === 409) throw new Error('Ce comptage doit être terminé et appartenir à cette parcelle.')
+  if (!response.ok) throw new Error('Le worker U-Net n’a pas pu générer le masque.')
+  return response.json()
+}
+
 export async function loadParcelInventory(
   parcelId: string,
   signal: AbortSignal,

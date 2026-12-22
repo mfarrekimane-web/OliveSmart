@@ -15,15 +15,17 @@ RUN apt-get update \
     && useradd --system --create-home worker
 
 WORKDIR /app
-COPY requirements.txt requirements-worker.txt ./
+COPY comptage/requirements.txt comptage/requirements-worker.txt ./
+COPY segmentation/requirements.txt requirements-segmentation.txt
 RUN python -m pip install --no-cache-dir torch torchvision --index-url https://download.pytorch.org/whl/cpu \
-    && python -m pip install --no-cache-dir -r requirements-worker.txt
+    && python -m pip install --no-cache-dir -r requirements-worker.txt -r requirements-segmentation.txt minio==7.2.20
 
-COPY counting.proto predire.py worker.py client_grpc.py ./
-RUN python -m grpc_tools.protoc -I. --python_out=. --grpc_python_out=. counting.proto
+COPY comptage/counting.proto comptage/predire.py comptage/worker.py comptage/client_grpc.py ./
+COPY segmentation/segmentation.proto segmentation/predict.py segmentation/serve.py ./
+RUN python -m grpc_tools.protoc -I. --python_out=. --grpc_python_out=. counting.proto segmentation.proto
 
 USER worker
-EXPOSE 50051 8000
+EXPOSE 50051 50052 8000
 HEALTHCHECK --interval=30s --timeout=3s --start-period=30s \
     CMD ["python", "-c", "from os import getenv; from urllib.request import urlopen; urlopen('http://127.0.0.1:' + getenv('OLIVESMART_HTTP_PORT', '8000') + '/health', timeout=2).close()"]
 CMD ["python", "worker.py"]

@@ -107,12 +107,15 @@ class InventoryController {
     ImportResult importCountingJob(@PathVariable String parcelId, @PathVariable UUID jobId) {
         requireParcel(parcelId);
         int count = counting.countCompletedJob(parcelId, jobId);
-        int inserted = db.sql("""
+        return new ImportResult(count, insertCountingTrees(db, parcelId, jobId, count));
+    }
+
+    static int insertCountingTrees(JdbcClient db, String parcelId, UUID jobId, int count) {
+        return db.sql("""
                 INSERT INTO arbre (tree_id, parcel_id)
                 SELECT cast(? as text) || ':' || number, ? FROM generate_series(1, cast(? as integer)) AS number
                 ON CONFLICT (tree_id) DO NOTHING
                 """).param(jobId.toString()).param(parcelId).param(count).update();
-        return new ImportResult(count, inserted);
     }
 
     private void requireParcel(String parcelId) {
