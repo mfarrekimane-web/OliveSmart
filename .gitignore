@@ -3,3 +3,9 @@
 detection/target/
 api-gateway/target/
 inventaire/target/
+
+__pycache__/
+.pytest_cache/
+.idea/
+varietes/variety_pb2.py
+varietes/variety_pb2_grpc.py

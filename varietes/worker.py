@@ -157,8 +157,8 @@ class Service(variety_pb2_grpc.VarietyClassificationServiceServicer):
         self.model = model
 
     def ClassifyTree(self, request, context):
-        if not request.photos:
-            context.abort(grpc.StatusCode.INVALID_ARGUMENT, "Au moins une photo est requise")
+        if not 2 <= len(request.photos) <= 8:
+            context.abort(grpc.StatusCode.INVALID_ARGUMENT, "Entre 2 et 8 photos sont requises")
         try:
             probabilities = self.model.predict(request.photos)
         except Exception as exc:
