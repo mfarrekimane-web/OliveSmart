@@ -31,8 +31,7 @@ public class VarietyPredictionController {
 
     public VarietyPredictionController(JdbcClient jdbc, @Value("${varieties.grpc-address}") String address) {
         this.jdbc = jdbc;
-        String[] target = address.split(":", 2);
-        this.channel = ManagedChannelBuilder.forAddress(target[0], Integer.parseInt(target[1])).usePlaintext().build();
+        this.channel = ManagedChannelBuilder.forTarget(address).usePlaintext().build();
     }
 
     @PreDestroy void closeChannel() { channel.shutdown(); }
