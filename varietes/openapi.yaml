@@ -56,16 +56,16 @@ paths:
                     treeId: arbre-demo-01
                     variety: Haouzia
                     confidence: 0.91
-                    confidenceThreshold: 0.72
-                    status: certain
+                    confidenceThreshold: 0.65
+                    status: sur
                 incertain:
                   value:
                     parcelId: parcelle-demo
                     treeId: arbre-demo-02
                     variety: Menara
                     confidence: 0.61
-                    confidenceThreshold: 0.72
-                    status: variété incertaine
+                    confidenceThreshold: 0.65
+                    status: incertain
         '400':
           description: Identifiant ou photos invalides
         '404':
@@ -159,8 +159,8 @@ components:
           description: Seuil appris par calibration selon l'algorithme choisir_seuil
         status:
           type: string
-          enum: [certain, variété incertaine]
-          description: « variété incertaine » si confidence < confidenceThreshold
+          enum: [sur, incertain]
+          description: incertain si confidence < confidenceThreshold
     VarietyCount:
       type: object
       required: [variety, count]
