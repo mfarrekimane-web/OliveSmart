@@ -1,5 +1,5 @@
 server:
-  port: ${SERVER_PORT:8080}
+  port: ${SERVER_PORT:8084}
 
 spring:
   security:
@@ -18,11 +18,10 @@ spring:
           uri: ${OLIVESMART_INVENTORY_URI:http://localhost:8082}
           predicates:
             - Path=/api/inventory/**
-        - id: varieties-predict
-          uri: ${OLIVESMART_VARIETIES_URI:http://localhost:8083}
-          predicates:
-            - Path=/api/varieties/**
-        - id: varieties-orchards
-          uri: ${OLIVESMART_VARIETIES_URI:http://localhost:8083}
-          predicates:
-            - Path=/api/orchards/**
+  datasource:
+    url: jdbc:postgresql://${OLIVESMART_POSTGIS_HOST:localhost}:5432/${OLIVESMART_POSTGIS_DB:olivesmart}
+    username: ${OLIVESMART_POSTGIS_USER:olivesmart}
+    password: ${OLIVESMART_POSTGIS_PASSWORD:olivesmart-dev-password}
+
+varieties:
+  grpc-address: ${OLIVESMART_VARIETIES_GRPC_ADDRESS:localhost:50053}
