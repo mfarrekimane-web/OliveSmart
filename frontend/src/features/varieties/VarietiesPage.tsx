@@ -1,21 +1,19 @@
 import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
-import certain from '../../../../varietes/examples/predict-response-certain.json'
-import uncertain from '../../../../varietes/examples/predict-response-incertain.json'
-import { validatePredictionInput } from './prediction'
-import type { VarietyPrediction } from './prediction'
 import { authenticatedFetch } from '../auth/session'
+import { buildPredictionFormData, validatePredictionInput } from './prediction'
+import type { VarietyPrediction } from './prediction'
 
 export function VarietyResult({ result }: { result: VarietyPrediction }) {
-  const certainResult = result.status === 'certain'
+  const uncertain = result.status === 'incertain'
   return <section className="card result-card variety-result" aria-labelledby="variety-result-title">
-    <div className="result-header"><h2 id="variety-result-title">Résultat d’exemple</h2></div>
-    <p className={`variety-status ${certainResult ? 'certain' : 'uncertain'}`} role="status">
-      {certainResult ? 'Certain' : 'variété incertaine'}
+    <div className="result-header"><h2 id="variety-result-title">Résultat de la prédiction</h2></div>
+    <p className={`variety-status ${uncertain ? 'uncertain' : 'certain'}`} role="status">
+      {uncertain ? 'Incertain – vérification humaine' : 'Sur'}
     </p>
     <dl className="prediction-details">
       <div><dt>Variété</dt><dd>{result.variety}</dd></div>
-      <div><dt>Confiance</dt><dd>{Math.round(result.confidence * 100)} %</dd></div>
+      <div><dt>Score</dt><dd>{Math.round(result.confidence * 100)} %</dd></div>
       <div><dt>Parcelle</dt><dd>{result.parcelId}</dd></div>
       <div><dt>Arbre</dt><dd>{result.treeId}</dd></div>
     </dl>
@@ -28,8 +26,8 @@ export function VarietiesPage() {
   const [photos, setPhotos] = useState<File[]>([])
   const [previews, setPreviews] = useState<string[]>([])
   const [errors, setErrors] = useState<string[]>([])
-  const [sample, setSample] = useState<'certain' | 'uncertain'>('certain')
-  const [requestStatus, setRequestStatus] = useState('')
+  const [result, setResult] = useState<VarietyPrediction | null>(null)
+  const [loading, setLoading] = useState(false)
 
   useEffect(() => {
     const urls = photos.map(photo => URL.createObjectURL(photo))
@@ -42,26 +40,34 @@ export function VarietiesPage() {
     const input = { parcelId, treeId, photos }
     const validationErrors = validatePredictionInput(input)
     setErrors(validationErrors)
-    setRequestStatus('')
-    const endpoint = import.meta.env.VITE_VARIETIES_API_URL
-    if (validationErrors.length || !endpoint) return
+    setResult(null)
+    if (validationErrors.length) return
+
+    setLoading(true)
     try {
-      const body = new FormData()
-      body.set('parcelId', parcelId.trim())
-      body.set('treeId', treeId.trim())
-      for (const photo of photos) body.append('photos', photo, photo.name)
-      const response = await authenticatedFetch(endpoint, { method: 'POST', body })
-      if (!response.ok) throw new Error(`HTTP ${response.status}`)
-      setRequestStatus('Prédiction envoyée.')
+      const response = await authenticatedFetch('/api/varieties/predict', {
+        method: 'POST',
+        body: buildPredictionFormData(input),
+      })
+      if (!response.ok) {
+        const message = await response.text()
+        throw new Error(message || `La prédiction a échoué (HTTP ${response.status}).`)
+      }
+      const prediction = await response.json() as VarietyPrediction
+      if (!['sur', 'incertain'].includes(prediction.status) || !prediction.variety || !Number.isFinite(prediction.confidence)) {
+        throw new Error('La réponse du service de prédiction est invalide.')
+      }
+      setResult(prediction)
     } catch (error) {
-      setRequestStatus(error instanceof Error ? error.message : 'Échec de la requête.')
+      setErrors([error instanceof Error ? error.message : 'Échec de la requête de prédiction.'])
+    } finally {
+      setLoading(false)
     }
   }
 
-  const result = (sample === 'certain' ? certain : uncertain) as VarietyPrediction
   return <main className="shell main">
     <h1>Variétés</h1>
-    <p className="intro">Sélectionne des photos rapprochées d’un olivier pour préparer une prédiction.</p>
+    <p className="intro">Envoie 2 à 8 photos rapprochées d’un olivier pour obtenir une prédiction.</p>
     <div className="varieties-layout">
       <section className="card form-card" aria-labelledby="variety-form-title">
         <h2 id="variety-form-title">Photos rapprochées</h2>
@@ -75,23 +81,16 @@ export function VarietiesPage() {
             setPhotos(Array.from(event.target.files ?? []))
             setErrors([])
           }} />
-          <p className="muted">Les photos restent locales dans cette démonstration.</p>
+          <p className="muted">Les photos sélectionnées seront envoyées au service de prédiction.</p>
           {previews.length > 0 && <div className="photo-previews" aria-label="Aperçus des photos sélectionnées">
             {previews.map((src, index) => <img key={src} src={src} alt={`Aperçu de la photo ${index + 1}`} />)}
           </div>}
           {errors.length > 0 && <ul className="form-errors" role="alert">{errors.map(error => <li key={error}>{error}</li>)}</ul>}
-          {requestStatus && <p role="status">{requestStatus}</p>}
-          <button className="primary-button" type="submit">Valider les informations</button>
+          {loading && <p role="status">Prédiction en cours…</p>}
+          <button className="primary-button" type="submit" disabled={loading}>{loading ? 'Envoi en cours…' : 'Prédire la variété'}</button>
         </form>
       </section>
-      <section className="variety-demo">
-        <label htmlFor="sample-result">Exemple affiché</label>
-        <select id="sample-result" value={sample} onChange={event => setSample(event.target.value as 'certain' | 'uncertain')}>
-          <option value="certain">Résultat certain</option>
-          <option value="uncertain">Variété incertaine</option>
-        </select>
-        <VarietyResult result={result} />
-      </section>
+      {result && <VarietyResult result={result} />}
     </div>
   </main>
 }

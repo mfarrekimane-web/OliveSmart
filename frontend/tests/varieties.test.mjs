@@ -32,27 +32,29 @@ test('construit le FormData multipart demandé par OpenAPI', async () => {
   } finally { await server.close() }
 })
 
-test('affiche les exemples certain et variété incertaine', async () => {
+test('affiche les résultats selon le statut du contrat', async () => {
   const server = await createServer({ server: { middlewareMode: true, ws: false }, appType: 'custom' })
   try {
     const { VarietyResult } = await server.ssrLoadModule('/src/features/varieties/VarietiesPage.tsx')
-    const certainHtml = renderToStaticMarkup(createElement(VarietyResult, { result: { variety: 'Haouzia', confidence: .91, confidenceThreshold: .72, status: 'certain', parcelId: 'p', treeId: 't' } }))
-    const uncertainHtml = renderToStaticMarkup(createElement(VarietyResult, { result: { variety: 'Menara', confidence: .61, confidenceThreshold: .72, status: 'variété incertaine', parcelId: 'p', treeId: 't' } }))
-    assert.match(certainHtml, /Certain/)
+    const certainHtml = renderToStaticMarkup(createElement(VarietyResult, { result: { variety: 'Haouzia', confidence: .91, confidenceThreshold: .72, status: 'sur', parcelId: 'p', treeId: 't' } }))
+    const uncertainHtml = renderToStaticMarkup(createElement(VarietyResult, { result: { variety: 'Menara', confidence: .61, confidenceThreshold: .72, status: 'incertain', parcelId: 'p', treeId: 't' } }))
+    assert.match(certainHtml, /Sur/)
     assert.match(certainHtml, /Haouzia/)
     assert.match(certainHtml, /91 %/)
-    assert.match(uncertainHtml, /variété incertaine/)
+    assert.match(uncertainHtml, /Incertain – vérification humaine/)
     assert.match(uncertainHtml, /Menara/)
     assert.match(uncertainHtml, /61 %/)
   } finally { await server.close() }
 })
 
-test('rend le champ photos avec sélection multiple et les formats acceptés', async () => {
+test('rend le champ photos sans interface de démonstration', async () => {
   const server = await createServer({ server: { middlewareMode: true, ws: false }, appType: 'custom' })
   try {
     const { VarietiesPage } = await server.ssrLoadModule('/src/features/varieties/VarietiesPage.tsx')
     const html = renderToStaticMarkup(createElement(VarietiesPage))
     assert.match(html, /<input[^>]*id="variety-photos"[^>]*type="file"[^>]*accept="image\/jpeg,image\/png"[^>]*multiple(?:=""|\s|>)/)
+    assert.doesNotMatch(html, /Exemple affiché/)
+    assert.match(html, /Prédire la variété/)
   } finally { await server.close() }
 })
 
