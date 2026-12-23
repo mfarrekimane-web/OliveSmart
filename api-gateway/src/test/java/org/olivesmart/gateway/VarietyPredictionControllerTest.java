@@ -1,25 +1,46 @@
 package org.olivesmart.gateway;
 
-import static org.mockito.Mockito.mock;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.springframework.security.test.web.reactive.server.SecurityMockServerConfigurers.mockJwt;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.List;
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.MediaType;
+import org.springframework.http.client.MultipartBodyBuilder;
 import org.springframework.jdbc.core.simple.JdbcClient;
-import org.springframework.mock.web.MockMultipartFile;
-import org.springframework.web.server.ResponseStatusException;
-import reactor.test.StepVerifier;
+import org.springframework.security.oauth2.jwt.ReactiveJwtDecoder;
+import org.springframework.test.context.TestPropertySource;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.web.reactive.server.WebTestClient;
+import org.springframework.web.reactive.function.BodyInserters;
+import org.springframework.boot.test.autoconfigure.web.reactive.WebFluxTest;
+import org.springframework.context.annotation.Import;
 
+@WebFluxTest(VarietyPredictionController.class)
+@Import(SecurityConfiguration.class)
+@TestPropertySource(properties = "varieties.grpc-address=localhost:50053")
 class VarietyPredictionControllerTest {
+    @Autowired WebTestClient client;
+    @MockitoBean JdbcClient jdbc;
+    @MockitoBean ReactiveJwtDecoder jwtDecoder;
+
     @Test
-    void rejectsLessThanTwoPhotos() {
-        VarietyPredictionController controller = new VarietyPredictionController(mock(JdbcClient.class), "localhost:50053");
-        MockMultipartFile photo = new MockMultipartFile("photos", "a.jpg", "image/jpeg", new byte[]{1});
-        StepVerifier.create(controller.predict("parcel", "tree", List.of(photo)))
-                .expectError(ResponseStatusException.class).verify();
+    void multipartPhotosAreDecodedAndValidatedByWebFlux() {
+        MultipartBodyBuilder multipart = new MultipartBodyBuilder();
+        multipart.part("parcelId", "parcel");
+        multipart.part("treeId", "tree");
+        multipart.part("photos", new byte[]{1, 2, 3})
+                .filename("a.jpg")
+                .contentType(MediaType.IMAGE_JPEG);
+
+        client.mutateWith(mockJwt())
+                .post().uri("/api/varieties/predict")
+                .body(BodyInserters.fromMultipartData(multipart.build()))
+                .exchange()
+                .expectStatus().isBadRequest();
     }
 
     @Test

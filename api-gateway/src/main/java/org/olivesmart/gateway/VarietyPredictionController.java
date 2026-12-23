@@ -5,12 +5,13 @@ import io.grpc.ManagedChannel;
 import io.grpc.ManagedChannelBuilder;
 import jakarta.annotation.PreDestroy;
 import java.util.List;
-import java.util.Map;
 import java.util.concurrent.TimeUnit;
 import org.olivesmart.varieties.v1.ClassifyTreeRequest;
 import org.olivesmart.varieties.v1.ClassifyTreeResponse;
 import org.olivesmart.varieties.v1.VarietyClassificationServiceGrpc;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.core.io.buffer.DataBufferUtils;
+import org.springframework.http.codec.multipart.FilePart;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -19,8 +20,8 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestPart;
 import org.springframework.web.bind.annotation.RestController;
-import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.server.ResponseStatusException;
+import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 import reactor.core.scheduler.Schedulers;
 
@@ -43,12 +44,26 @@ public class VarietyPredictionController {
 
     @PostMapping(path = "/api/varieties/predict", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public Mono<Prediction> predict(@RequestPart String parcelId, @RequestPart String treeId,
-                                    @RequestPart("photos") List<MultipartFile> photos) {
-        if (parcelId.isBlank() || treeId.isBlank() || photos.size() < 2 || photos.size() > 8 || photos.stream().anyMatch(p -> !List.of("image/jpeg", "image/png").contains(p.getContentType())))
-            return Mono.error(new ResponseStatusException(HttpStatus.BAD_REQUEST, "Identifiants ou photos invalides"));
-        return Mono.fromCallable(() -> {
+                                    @RequestPart("photos") Flux<FilePart> photos) {
+        return photos.collectList().flatMap(parts -> {
+            if (parcelId.isBlank() || treeId.isBlank() || parts.size() < 2 || parts.size() > 8 ||
+                    parts.stream().anyMatch(photo -> photo.headers().getContentType() == null ||
+                            !List.of(MediaType.IMAGE_JPEG, MediaType.IMAGE_PNG).contains(photo.headers().getContentType())))
+                return Mono.error(new ResponseStatusException(HttpStatus.BAD_REQUEST, "Identifiants ou photos invalides"));
+            return Flux.fromIterable(parts)
+                    .concatMap(photo -> DataBufferUtils.join(photo.content()).map(buffer -> {
+                        try {
+                            byte[] bytes = new byte[buffer.readableByteCount()];
+                            buffer.read(bytes);
+                            return bytes;
+                        } finally {
+                            DataBufferUtils.release(buffer);
+                        }
+                    }))
+                    .collectList()
+                    .flatMap(photoBytes -> Mono.fromCallable(() -> {
             ClassifyTreeRequest.Builder req = ClassifyTreeRequest.newBuilder().setParcelId(parcelId).setTreeId(treeId);
-            for (MultipartFile photo : photos) req.addPhotos(ByteString.copyFrom(photo.getBytes()));
+            for (byte[] photo : photoBytes) req.addPhotos(ByteString.copyFrom(photo));
             ClassifyTreeResponse result = VarietyClassificationServiceGrpc.newBlockingStub(channel).classifyTree(req.build());
             String variety = switch (result.getVariety()) { case HAOUZIA -> "Haouzia"; case LANGUEDOC -> "Languedoc"; case MENARA -> "Menara"; default -> throw new IllegalStateException("Variété gRPC inconnue"); };
             String status = result.getStatus() == org.olivesmart.varieties.v1.PredictionStatus.CERTAIN ? "sur" : "incertain";
@@ -61,7 +76,8 @@ public class VarietyPredictionController {
                 jdbc.sql("DELETE FROM verification_variete WHERE parcel_id=:p AND tree_id=:t").param("p", parcelId).param("t", treeId).update();
             }
             return prediction;
-        }).subscribeOn(Schedulers.boundedElastic());
+                    }).subscribeOn(Schedulers.boundedElastic()));
+        });
     }
 
     @GetMapping("/api/orchards/{id}/variety-distribution")

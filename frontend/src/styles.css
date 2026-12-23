@@ -100,7 +100,9 @@ button:focus-visible, input:focus-visible, a:focus-visible { outline: 3px solid 
 .config-panel dd, .prediction-details dd { margin: 0; font-weight: 600; overflow-wrap: anywhere; }
 .url-output { display: block; margin-top: .4rem; overflow-wrap: anywhere; font-size: .85rem; }
 .varieties-layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(300px, .85fr); gap: 1.25rem; align-items: start; }
-.form-card form { display: grid; gap: .65rem; }
+.varieties-layout .form-card { min-width: 0; }
+.varieties-layout .form-card form { display: grid; gap: .65rem; }
+.varieties-layout .form-card input, .varieties-layout .form-card button { box-sizing: border-box; width: 100%; min-width: 0; }
 .form-card input:not([type=file]), .variety-demo select { width: 100%; padding: .65rem; border: 1px solid #cbd5cc; border-radius: 6px; font: inherit; }
 .photo-previews { display: flex; flex-wrap: wrap; gap: .5rem; }
 .photo-previews img { width: 92px; height: 92px; object-fit: cover; border-radius: 6px; }

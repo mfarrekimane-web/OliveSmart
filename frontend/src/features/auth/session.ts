@@ -39,6 +39,7 @@ export function createAuthenticatedFetch(tokenProvider: () => Promise<string | u
   if (!token) throw new Error('Connexion requise pour appeler ce service.')
   const headers = new Headers(init.headers)
   headers.set('Authorization', `Bearer ${token}`)
+  if (init.body instanceof FormData) headers.delete('Content-Type')
   return request(input, { ...init, headers })
   }
 }
