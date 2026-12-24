@@ -7,7 +7,9 @@ import { VarietiesPage } from './features/varieties/VarietiesPage'
 import './styles.css'
 
 function App() {
-  const [page, setPage] = useState<'counting' | 'crowns' | 'auth' | 'varieties'>('counting')
+  const [page, setPage] = useState<'counting' | 'crowns' | 'auth' | 'varieties'>(() =>
+    new URLSearchParams(window.location.search).get('section') === 'connexion' ? 'auth' : 'counting',
+  )
 
   return <>
     <header className="topbar">

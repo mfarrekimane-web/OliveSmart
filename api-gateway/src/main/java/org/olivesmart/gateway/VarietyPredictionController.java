@@ -3,6 +3,7 @@ package org.olivesmart.gateway;
 import com.google.protobuf.ByteString;
 import io.grpc.ManagedChannel;
 import io.grpc.ManagedChannelBuilder;
+import io.grpc.StatusRuntimeException;
 import jakarta.annotation.PreDestroy;
 import java.util.List;
 import java.util.concurrent.TimeUnit;
@@ -64,7 +65,7 @@ public class VarietyPredictionController {
                     .flatMap(photoBytes -> Mono.fromCallable(() -> {
             ClassifyTreeRequest.Builder req = ClassifyTreeRequest.newBuilder().setParcelId(parcelId).setTreeId(treeId);
             for (byte[] photo : photoBytes) req.addPhotos(ByteString.copyFrom(photo));
-            ClassifyTreeResponse result = VarietyClassificationServiceGrpc.newBlockingStub(channel).classifyTree(req.build());
+            ClassifyTreeResponse result = classify(req.build());
             String variety = switch (result.getVariety()) { case HAOUZIA -> "Haouzia"; case LANGUEDOC -> "Languedoc"; case MENARA -> "Menara"; default -> throw new IllegalStateException("Variété gRPC inconnue"); };
             String status = result.getStatus() == org.olivesmart.varieties.v1.PredictionStatus.CERTAIN ? "sur" : "incertain";
             Prediction prediction = new Prediction(parcelId, treeId, variety, result.getConfidence(), result.getConfidenceThreshold(), status);
@@ -78,6 +79,21 @@ public class VarietyPredictionController {
             return prediction;
                     }).subscribeOn(Schedulers.boundedElastic()));
         });
+    }
+
+    private ClassifyTreeResponse classify(ClassifyTreeRequest request) {
+        try {
+            return VarietyClassificationServiceGrpc.newBlockingStub(channel)
+                    .withDeadlineAfter(120, TimeUnit.SECONDS)
+                    .classifyTree(request);
+        } catch (StatusRuntimeException error) {
+            throw switch (error.getStatus().getCode()) {
+                case INVALID_ARGUMENT -> new ResponseStatusException(HttpStatus.BAD_REQUEST, "Photos invalides");
+                case UNAVAILABLE, DEADLINE_EXCEEDED -> new ResponseStatusException(
+                        HttpStatus.SERVICE_UNAVAILABLE, "Le service de classification est indisponible", error);
+                default -> new ResponseStatusException(HttpStatus.BAD_GATEWAY, "La classification a échoué", error);
+            };
+        }
     }
 
     @GetMapping("/api/orchards/{id}/variety-distribution")

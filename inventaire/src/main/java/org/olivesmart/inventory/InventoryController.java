@@ -5,6 +5,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
 
@@ -12,7 +13,6 @@ import java.util.List;
 import java.util.UUID;
 
 @RestController
-@RequestMapping("/api/inventory/parcels/{parcelId}")
 class InventoryController {
     private final JdbcClient db;
     private final ObjectMapper json;
@@ -29,7 +29,7 @@ class InventoryController {
     record Tree(String treeId, String parcelId, Double longitude, Double latitude) {}
     record ImportResult(int total, int inserted) {}
 
-    @PutMapping
+    @PutMapping("/api/inventory/parcels/{parcelId}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     void saveParcel(@PathVariable String parcelId, @RequestBody ParcelInput parcel) {
         requireValue(parcelId);
@@ -51,7 +51,7 @@ class InventoryController {
         }
     }
 
-    @PutMapping("/trees/{treeId}")
+    @PutMapping("/api/inventory/parcels/{parcelId}/trees/{treeId}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     void saveTree(@PathVariable String parcelId, @PathVariable String treeId, @RequestBody TreeInput tree) {
         requireParcel(parcelId);
@@ -72,7 +72,7 @@ class InventoryController {
         }
     }
 
-    @GetMapping("/trees")
+    @GetMapping("/api/inventory/parcels/{parcelId}/trees")
     List<Tree> trees(@PathVariable String parcelId) {
         requireParcel(parcelId);
         return db.sql("""
@@ -82,7 +82,7 @@ class InventoryController {
                 row.getObject("longitude", Double.class), row.getObject("latitude", Double.class))).list();
     }
 
-    @GetMapping("/geojson")
+    @GetMapping("/api/inventory/parcels/{parcelId}/geojson")
     JsonNode geojson(@PathVariable String parcelId) throws Exception {
         requireParcel(parcelId);
         String value = db.sql("""
@@ -103,10 +103,28 @@ class InventoryController {
         return json.readTree(value);
     }
 
-    @PostMapping("/counting-jobs/{jobId}")
+    @PostMapping("/api/inventory/parcels/{parcelId}/counting-jobs/{jobId}")
+    @Transactional
     ImportResult importCountingJob(@PathVariable String parcelId, @PathVariable UUID jobId) {
         requireParcel(parcelId);
         int count = counting.countCompletedJob(parcelId, jobId);
+        return new ImportResult(count, insertCountingTrees(db, parcelId, jobId, count));
+    }
+
+    record CountingImport(String parcelId) {}
+
+    @PostMapping("/internal/inventory/counting-jobs/{jobId}")
+    @Transactional
+    ImportResult importFromDetection(@RequestBody CountingImport request, @PathVariable UUID jobId) {
+        requireValue(request.parcelId());
+        return registerCountingJob(request.parcelId(), jobId, counting.countJobReadyForImport(request.parcelId(), jobId));
+    }
+
+    private ImportResult registerCountingJob(String parcelId, UUID jobId, int count) {
+        db.sql("""
+                INSERT INTO parcelle (parcel_id, nom) VALUES (?, ?)
+                ON CONFLICT (parcel_id) DO NOTHING
+                """).param(parcelId).param(parcelId).update();
         return new ImportResult(count, insertCountingTrees(db, parcelId, jobId, count));
     }
 

@@ -7,7 +7,8 @@ ENV VARIETES_MODELE=/models/olivesmart_varietes_ensemble.joblib \
     HF_HOME=/cache
 
 COPY requirements.txt ./
-RUN pip install --no-cache-dir --extra-index-url https://download.pytorch.org/whl/cpu -r requirements.txt
+RUN pip install --no-cache-dir torch torchvision --index-url https://download.pytorch.org/whl/cpu \
+    && pip install --no-cache-dir -r requirements.txt
 
 COPY . ./
 RUN python -m grpc_tools.protoc -I. --python_out=. --grpc_python_out=. variety.proto

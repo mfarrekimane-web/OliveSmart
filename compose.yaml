@@ -35,7 +35,14 @@ services:
     volumes:
       - minio-data:/data
     healthcheck:
-      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:9000/minio/health/ready"]
+      test:
+        - CMD-SHELL
+        - >-
+          if command -v curl >/dev/null 2>&1; then
+            curl -fsS -o /dev/null http://127.0.0.1:9000/minio/health/ready;
+          else
+            wget -q -O /dev/null http://127.0.0.1:9000/minio/health/ready;
+          fi
       interval: 5s
       timeout: 5s
       retries: 12
@@ -67,6 +74,7 @@ services:
         condition: service_healthy
     environment:
       OLIVESMART_WORKER: olive-vision-worker:50051
+      OLIVESMART_INVENTORY_ENDPOINT: http://orchard-inventory-service:8080
       OLIVESMART_MINIO_ENDPOINT: http://minio:9000
       OLIVESMART_MINIO_USERNAME: ${OLIVESMART_MINIO_USERNAME:-olivesmart}
       OLIVESMART_MINIO_PASSWORD: ${OLIVESMART_MINIO_PASSWORD:-olivesmart-dev-password}
@@ -114,7 +122,59 @@ services:
     ports:
       - "127.0.0.1:${OLIVESMART_INVENTORY_PORT:-8082}:8080"
 
+  keycloak:
+    image: ${OLIVESMART_KEYCLOAK_IMAGE:-quay.io/keycloak/keycloak:26.4}
+    command: ["start-dev", "--import-realm"]
+    environment:
+      KC_HOSTNAME: "${OLIVESMART_KEYCLOAK_URL:-http://localhost:8180}"
+      KC_BOOTSTRAP_ADMIN_USERNAME: ${KEYCLOAK_ADMIN:-admin}
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:-}
+      JAVA_OPTS_KC_HEAP: "-Xms128m -Xmx512m"
+    ports:
+      - "127.0.0.1:${OLIVESMART_KEYCLOAK_PORT:-8180}:8080"
+    volumes:
+      - ./auth/keycloak/realm-olivesmart.json:/opt/keycloak/data/import/realm-olivesmart.json:ro
+      - keycloak-data:/opt/keycloak/data
+
+  api-gateway:
+    build:
+      context: .
+      dockerfile: api-gateway/Dockerfile
+    depends_on:
+      postgis:
+        condition: service_healthy
+    environment:
+      SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_JWK_SET_URI: http://keycloak:8080/realms/olivesmart/protocol/openid-connect/certs
+      OLIVESMART_KEYCLOAK_ISSUER: "${OLIVESMART_KEYCLOAK_URL:-http://localhost:8180}/realms/olivesmart"
+      OLIVESMART_DETECTION_URI: http://tree-detection-service:8080
+      OLIVESMART_INVENTORY_URI: http://orchard-inventory-service:8080
+      OLIVESMART_VARIETIES_GRPC_ADDRESS: varietes-worker:50053
+      OLIVESMART_POSTGIS_HOST: postgis
+      OLIVESMART_POSTGIS_DB: ${OLIVESMART_POSTGIS_DB:-olivesmart}
+      OLIVESMART_POSTGIS_USER: ${OLIVESMART_POSTGIS_USER:-olivesmart}
+      OLIVESMART_POSTGIS_PASSWORD: ${OLIVESMART_POSTGIS_PASSWORD:-olivesmart-dev-password}
+      SPRING_SQL_INIT_MODE: always
+      SPRING_SQL_INIT_SCHEMA_LOCATIONS: file:/schema/01-variety-predictions.sql
+    ports:
+      - "127.0.0.1:${OLIVESMART_GATEWAY_PORT:-8084}:8084"
+    volumes:
+      - ./varietes/sql/01-variety-predictions.sql:/schema/01-variety-predictions.sql:ro
+
+  varietes-worker:
+    profiles: ["varietes"]
+    build: ./varietes
+    volumes:
+      - type: bind
+        source: ${OLIVESMART_VARIETY_MODEL:-./modeles/varietes/olivesmart_varietes_ensemble.joblib}
+        target: /models/olivesmart_varietes_ensemble.joblib
+        read_only: true
+        bind:
+          create_host_path: false
+      - varietes-hf-cache:/cache
+
 volumes:
   minio-data:
   rabbitmq-data:
   postgis-data:
+  keycloak-data:
+  varietes-hf-cache:

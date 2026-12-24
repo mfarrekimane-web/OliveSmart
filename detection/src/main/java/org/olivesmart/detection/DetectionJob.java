@@ -7,7 +7,7 @@ import java.util.List;
 
 @JsonInclude(JsonInclude.Include.NON_NULL)
 record DetectionJob(String parcelId, Status status, Result result, String error) {
-    enum Status { PENDING, RUNNING, COMPLETED, FAILED }
+    enum Status { PENDING, RUNNING, SAVING, COMPLETED, FAILED }
 
     boolean isFinished() {
         return status == Status.COMPLETED || status == Status.FAILED;

@@ -35,7 +35,8 @@ class DetectionJobsTest {
     private final JobStorage storage = mock(JobStorage.class);
     private final RabbitTemplate queue = mock(RabbitTemplate.class);
     private final CountingServiceBlockingStub worker = mock(CountingServiceBlockingStub.class, RETURNS_SELF);
-    private final DetectionJobs jobs = new DetectionJobs(storage, queue, worker);
+    private final InventoryImport inventory = mock(InventoryImport.class);
+    private final DetectionJobs jobs = new DetectionJobs(storage, queue, worker, inventory);
 
     @Test
     void refusesMissingParcelAndUnsupportedPhotoBeforeStorage() {
@@ -109,6 +110,35 @@ class DetectionJobsTest {
         verify(worker, times(2)).countTrees(request);
         verify(worker).withDeadlineAfter(120, TimeUnit.SECONDS);
         verify(storage).saveJob(id, new DetectionJob(PARCEL, COMPLETED, DetectionJob.Result.from(response), null));
+    }
+
+    @Test
+    void storesTheResultBeforeImportAndPublishesCompletionAfterImport() throws Exception {
+        arrangePendingJob();
+        when(inventory.enabled()).thenReturn(true);
+        var response = CountTreesResponse.newBuilder().setImageWidth(100).setImageHeight(80).build();
+        when(worker.countTrees(any())).thenReturn(response);
+        var result = DetectionJob.Result.from(response);
+
+        jobs.count(id.toString());
+
+        var order = inOrder(storage, inventory);
+        order.verify(storage).saveJob(id, new DetectionJob(PARCEL, SAVING, result, null));
+        order.verify(inventory).importJob(PARCEL, id);
+        order.verify(storage).saveJob(id, new DetectionJob(PARCEL, COMPLETED, result, null));
+    }
+
+    @Test
+    void resumesAnUnfinishedImportWithoutRecounting() throws Exception {
+        var result = new DetectionJob.Result(0, 100, 80, 9, List.of());
+        when(storage.findJob(id)).thenReturn(Optional.of(new DetectionJob(PARCEL, SAVING, result, null)));
+
+        assertEquals(RUNNING, jobs.get(id).status());
+        jobs.count(id.toString());
+
+        verifyNoInteractions(worker);
+        verify(inventory).importJob(PARCEL, id);
+        verify(storage).saveJob(id, new DetectionJob(PARCEL, COMPLETED, result, null));
     }
 
     private byte[] arrangePendingJob() throws Exception {

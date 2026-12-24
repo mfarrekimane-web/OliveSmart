@@ -11,6 +11,15 @@ Spring Boot reçoit la photo sur le port local 8081, la dépose dans MinIO et pl
 
 Consultez [l’état du worker](http://127.0.0.1:8000/health) et, au besoin, `docker compose logs tree-detection-service olive-vision-worker`. Le fichier des poids est monté en lecture seule. MinIO et RabbitMQ utilisent des identifiants locaux pour le développement et restent sur le réseau Docker. Le [README du worker](comptage/README.md) décrit le contrat gRPC et les tests directs.
 
+## Démarrer l’application complète en local
+
+1. Placez les fichiers entraînés dans `modeles/best.pt`, `modeles/unet_resnet34.pt` et `modeles/varietes/olivesmart_varietes_ensemble.joblib`. Les chemins sont configurables dans `.env`.
+2. Copiez `.env.example` vers `.env` et définissez `KEYCLOAK_ADMIN_PASSWORD` pour administrer le serveur local. [Définissez le mot de passe d’un compte de démonstration](auth/keycloak/README.md) pour tester la connexion.
+3. À la racine, lancez `docker compose --profile varietes up --build -d`. Sans les poids Variétés, lancez `docker compose up --build -d` pour démarrer les autres services.
+4. Lancez le [frontend React](frontend/README.md) et ouvrez [OliveSmart](http://127.0.0.1:5173/).
+
+Le profil `varietes` ajoute le worker de classification. La passerelle initialise les tables de prédiction dans PostGIS et valide les jetons Keycloak avant de transmettre les demandes au worker.
+
 ## Couronnes et carte
 
 L’onglet **Couronnes et carte** montre le masque d’exemple et une parcelle fictive sur Leaflet. Le [socle couronnes et inventaire](segmentation/README.md) décrit PostGIS, le contrat gRPC et le fichier des poids U-Net à récupérer.

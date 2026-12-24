@@ -2,6 +2,7 @@ FROM maven:3.9-eclipse-temurin-21 AS build
 WORKDIR /app
 COPY api-gateway/pom.xml api-gateway/
 COPY api-gateway/src api-gateway/src
+COPY varietes/variety.proto varietes/
 RUN mvn -B -f api-gateway/pom.xml package -DskipTests
 
 FROM eclipse-temurin:21-jre

@@ -24,23 +24,6 @@ docker run --rm \
 
 Le port gRPC `50053` est publié sur l'hôte. Le modèle est monté en lecture seule et le volume `/cache` conserve les téléchargements Hugging Face entre les lancements.
 
-## Bloc de service à proposer pour `compose.yaml`
+## Démarrer avec le projet
 
-```yaml
-  varietes-worker:
-    build:
-      context: ./varietes
-      dockerfile: Dockerfile
-    ports:
-      - "50053:50053"
-    volumes:
-      - ./modeles/varietes:/models:ro
-      - varietes-hf-cache:/cache
-```
-
-Déclarer aussi le volume nommé au niveau racine de `compose.yaml` :
-
-```yaml
-volumes:
-  varietes-hf-cache:
-```
+`docker compose --profile varietes up --build -d` démarre le worker sur le réseau Docker et le rend accessible à la passerelle. `OLIVESMART_VARIETY_MODEL` permet d’utiliser une autre copie du fichier entraîné. Le conteneur s’arrête avec un message explicite si les poids sont absents.

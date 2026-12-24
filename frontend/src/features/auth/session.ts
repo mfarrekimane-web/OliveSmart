@@ -6,16 +6,22 @@ export const keycloak = new Keycloak({ url: config.url, realm: config.realm, cli
 let initialization: Promise<boolean> | undefined
 
 export function initializeAuth(): Promise<boolean> {
-  initialization ??= keycloak.init({ onLoad: 'check-sso', pkceMethod: 'S256', checkLoginIframe: false })
+  initialization ??= keycloak.init({ pkceMethod: 'S256', checkLoginIframe: false })
   return initialization
 }
 
+function loginPageUrl(): string {
+  const url = new URL(config.redirectUri)
+  url.searchParams.set('section', 'connexion')
+  return url.href
+}
+
 export function login(): Promise<void> {
-  return keycloak.login({ redirectUri: config.redirectUri })
+  return keycloak.login({ redirectUri: loginPageUrl() })
 }
 
 export function logout(): Promise<void> {
-  return keycloak.logout({ redirectUri: config.redirectUri })
+  return keycloak.logout({ redirectUri: loginPageUrl() })
 }
 
 export async function getAccessToken(): Promise<string | undefined> {

@@ -30,22 +30,9 @@ des mots de passe locaux de développement ; ne pas les ajouter au dépôt.
 L'authentification par mot de passe direct est désactivée sur le client public :
 utiliser le flux navigateur Authorization Code avec PKCE.
 
-## Proposition de service pour `compose.yaml`
+## Démarrer Keycloak en local
 
-Ajouter ce service sans modifier le fichier dans le cadre de cette tâche :
-
-```yaml
-  keycloak:
-    image: quay.io/keycloak/keycloak:26.4
-    command: ["start-dev", "--import-realm"]
-    environment:
-      KC_BOOTSTRAP_ADMIN_USERNAME: ${KEYCLOAK_ADMIN:-admin}
-      KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:?Définir KEYCLOAK_ADMIN_PASSWORD dans .env}
-    ports:
-      - "127.0.0.1:8180:8080"
-    volumes:
-      - ./auth/keycloak/realm-olivesmart.json:/opt/keycloak/data/import/realm-olivesmart.json:ro
-```
+Le Compose racine contient le service `keycloak`. Après configuration du compte administrateur dans `.env`, `docker compose up -d keycloak` lance le service et importe le realm OliveSmart.
 
 Le port hôte proposé est `8180`. Copier `.env.example` vers le `.env` racine
 (non suivi par Git) puis y définir `KEYCLOAK_ADMIN_PASSWORD` avant le

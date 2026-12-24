@@ -217,7 +217,10 @@ class Service(variety_pb2_grpc.VarietyClassificationServiceServicer):
 
 
 def main():
-    model = VarietyModel(os.environ.get("VARIETES_MODELE", "modeles/varietes/olivesmart_varietes_ensemble.joblib"))
+    model_path = Path(os.environ.get("VARIETES_MODELE", "modeles/varietes/olivesmart_varietes_ensemble.joblib"))
+    if not model_path.is_file():
+        raise SystemExit(f"Modèle de variétés introuvable : {model_path}")
+    model = VarietyModel(str(model_path))
     server = grpc.server(futures.ThreadPoolExecutor(max_workers=4))
     variety_pb2_grpc.add_VarietyClassificationServiceServicer_to_server(Service(model), server)
     server.add_insecure_port(os.environ.get("VARIETES_GRPC_ADDRESS", "[::]:50053"))

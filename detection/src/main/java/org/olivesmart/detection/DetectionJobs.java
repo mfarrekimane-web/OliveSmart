@@ -20,6 +20,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
+import org.springframework.web.client.RestClientException;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.util.Optional;
@@ -38,11 +39,13 @@ class DetectionJobs {
     private final JobStorage storage;
     private final RabbitTemplate queue;
     private final CountingServiceBlockingStub worker;
+    private final InventoryImport inventory;
 
-    DetectionJobs(JobStorage storage, RabbitTemplate queue, CountingServiceBlockingStub worker) {
+    DetectionJobs(JobStorage storage, RabbitTemplate queue, CountingServiceBlockingStub worker, InventoryImport inventory) {
         this.storage = storage;
         this.queue = queue;
         this.worker = worker;
+        this.inventory = inventory;
     }
 
     record JobCreated(UUID id) {}
@@ -84,7 +87,12 @@ class DetectionJobs {
             LOG.error("Impossible de lire le job {}", id, error);
             throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "Lecture du comptage indisponible.");
         }
-        return job.orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Comptage introuvable."));
+        DetectionJob current = job.orElseThrow(
+                () -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Comptage introuvable."));
+        if (current.status() == SAVING) {
+            return new DetectionJob(current.parcelId(), RUNNING, null, null);
+        }
+        return current;
     }
 
     @RabbitListener(queues = JOB_QUEUE)
@@ -95,12 +103,18 @@ class DetectionJobs {
             return;
         }
 
+        if (job.status() == SAVING) {
+            saveInInventory(id, job);
+            return;
+        }
+
         storage.saveJob(id, new DetectionJob(job.parcelId(), RUNNING, null, null));
         var request = CountTreesRequest.newBuilder().setImage(ByteString.copyFrom(storage.readImage(id))).build();
         DetectionJob finished;
         try {
             var response = countWhenWorkerAvailable(request);
-            finished = new DetectionJob(job.parcelId(), COMPLETED, DetectionJob.Result.from(response), null);
+            var status = inventory.enabled() ? SAVING : COMPLETED;
+            finished = new DetectionJob(job.parcelId(), status, DetectionJob.Result.from(response), null);
         } catch (StatusRuntimeException error) {
             LOG.warn("Échec du comptage {} ({})", id, error.getStatus());
             String explanation = switch (error.getStatus().getCode()) {
@@ -111,6 +125,20 @@ class DetectionJobs {
             finished = new DetectionJob(job.parcelId(), FAILED, null, explanation);
         }
         storage.saveJob(id, finished);
+        if (finished.status() == SAVING) {
+            saveInInventory(id, finished);
+        }
+    }
+
+    private void saveInInventory(UUID id, DetectionJob job) throws Exception {
+        try {
+            inventory.importJob(job.parcelId(), id);
+        } catch (RestClientException error) {
+            LOG.warn("Inventaire indisponible pour le comptage {}. RabbitMQ va relivrer le job.", id, error);
+            TimeUnit.SECONDS.sleep(5);
+            throw error;
+        }
+        storage.saveJob(id, new DetectionJob(job.parcelId(), COMPLETED, job.result(), null));
     }
 
     private CountTreesResponse countWhenWorkerAvailable(CountTreesRequest request) throws InterruptedException {

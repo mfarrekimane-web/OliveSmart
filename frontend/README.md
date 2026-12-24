@@ -12,7 +12,7 @@ npm.cmd --prefix frontend run dev
 npm.cmd --prefix frontend run build
 ```
 
-Pour un backend sur une autre adresse, copiez `.env.example` en `.env.local` dans le dossier `frontend`, puis renseignez `OLIVESMART_GATEWAY_URL`. Par défaut, le proxy de développement envoie `/api` au service Spring Boot local sur le port 8081. Configurez ensuite OLIVESMART_GATEWAY_URL lors de son intégration avec la passerelle. En déploiement, servez `dist/` et exposez `/api` sur la même origine.
+Le proxy Vite envoie le comptage vers le port 8081, l’inventaire vers le port 8082 et les demandes de variétés vers la passerelle sur le port 8084. Pour changer une adresse, copiez `.env.example` en `.env.local` dans `frontend`. En déploiement, servez `dist/` et exposez `/api` sur la même origine.
 
 ## Contrat de comptage
 

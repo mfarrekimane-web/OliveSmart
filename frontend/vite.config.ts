@@ -7,6 +7,14 @@ export default defineConfig(({ mode }) => {
     plugins: [react()],
     server: {
       proxy: {
+        '/api/varieties': {
+          target: env.OLIVESMART_VARIETIES_GATEWAY_URL || 'http://127.0.0.1:8084',
+          changeOrigin: true,
+        },
+        '/api/orchards': {
+          target: env.OLIVESMART_VARIETIES_GATEWAY_URL || 'http://127.0.0.1:8084',
+          changeOrigin: true,
+        },
         '/api/inventory': {
           target: env.OLIVESMART_INVENTORY_URL || 'http://127.0.0.1:8082',
           changeOrigin: true,

@@ -26,6 +26,14 @@ class CountingResults {
     }
 
     int countCompletedJob(String parcelId, UUID jobId) {
+        return readCount(parcelId, jobId, false);
+    }
+
+    int countJobReadyForImport(String parcelId, UUID jobId) {
+        return readCount(parcelId, jobId, true);
+    }
+
+    private int readCount(String parcelId, UUID jobId, boolean allowSaving) {
         JsonNode job;
         try (var stream = minio.getObject(GetObjectArgs.builder().bucket(bucket).object(jobId + "/job.json").build())) {
             job = json.readTree(stream);
@@ -44,7 +52,8 @@ class CountingResults {
         if (!parcelId.equals(job.path("parcelId").asText())) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Le job appartient à une autre parcelle");
         }
-        if (!"COMPLETED".equals(job.path("status").asText())) {
+        String status = job.path("status").asText();
+        if (!"COMPLETED".equals(status) && !(allowSaving && "SAVING".equals(status))) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Le comptage doit être terminé");
         }
         JsonNode result = job.path("result");
