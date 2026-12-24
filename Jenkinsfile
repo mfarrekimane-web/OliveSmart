@@ -42,47 +42,51 @@ pipeline {
             }
         }
 
-        stage('Tester le comptage') {
-            steps {
-                sh 'bash ci/test-comptage.sh'
-            }
-        }
-
-        stage('Tester le service de comptage Spring Boot') {
-            tools {
-                maven 'Maven 3.9'
-            }
-            steps {
-                sh 'mvn -B -ntp -f detection/pom.xml test'
-            }
-            post {
-                always {
-                    junit testResults: 'detection/target/surefire-reports/TEST-*.xml', allowEmptyResults: true
+        stage('Tests en parallele') {
+            parallel {
+                stage('Tester le comptage') {
+                    steps {
+                        sh 'bash ci/test-comptage.sh'
+                    }
                 }
-            }
-        }
 
-        stage('Tester le worker Python') {
-            steps {
-                dir('comptage') {
-                    sh """
-                        python3 -m venv .venv
-                        .venv/bin/python -m pip install --disable-pip-version-check 'Pillow>=10'
-                        .venv/bin/python -m unittest discover -s tests -v
-                    """
+                stage('Tester le service de comptage Spring Boot') {
+                    tools {
+                        maven 'Maven 3.9'
+                    }
+                    steps {
+                        sh 'mvn -B -ntp -f detection/pom.xml test'
+                    }
+                    post {
+                        always {
+                            junit testResults: 'detection/target/surefire-reports/TEST-*.xml', allowEmptyResults: true
+                        }
+                    }
                 }
-            }
-        }
 
-        stage('Tester la carte et la segmentation') {
-            steps {
-                sh 'bash ci/test-carte-segmentation.sh'
-            }
-        }
+                stage('Tester le worker Python') {
+                    steps {
+                        dir('comptage') {
+                            sh """
+                                python3 -m venv .venv
+                                .venv/bin/python -m pip install --disable-pip-version-check 'Pillow>=10'
+                                .venv/bin/python -m unittest discover -s tests -v
+                            """
+                        }
+                    }
+                }
 
-        stage('Tester l\'authentification et les varietes') {
-            steps {
-                sh 'bash ci/test-varietes-auth.sh'
+                stage('Tester la carte et la segmentation') {
+                    steps {
+                        sh 'bash ci/test-carte-segmentation.sh'
+                    }
+                }
+
+                stage('Tester l\'authentification et les varietes') {
+                    steps {
+                        sh 'bash ci/test-varietes-auth.sh'
+                    }
+                }
             }
         }
     }
