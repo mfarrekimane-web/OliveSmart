@@ -4,7 +4,7 @@ export type VarietyPrediction = {
   variety: string
   confidence: number
   confidenceThreshold: number
-  status: 'certain' | 'variété incertaine'
+  status: 'sur' | 'incertain'
 }
 
 export type PredictionInput = { parcelId: string; treeId: string; photos: File[] }

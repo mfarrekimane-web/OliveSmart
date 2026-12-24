@@ -1,0 +1,4 @@
+tests/
+__pycache__/
+.pytest_cache/
+variety_pb2*.py

@@ -39,7 +39,7 @@ for (const [name, uncertain] of [
     assert.ok(varieties.has(response.variety))
     assert.ok(Number.isFinite(response.confidence) && response.confidence >= 0 && response.confidence <= 1)
     assert.ok(Number.isFinite(response.confidenceThreshold) && response.confidenceThreshold >= 0 && response.confidenceThreshold <= 1)
-    assert.equal(response.status, response.confidence < response.confidenceThreshold ? 'variété incertaine' : 'certain')
+    assert.equal(response.status, response.confidence < response.confidenceThreshold ? 'incertain' : 'sur')
     if (uncertain) assert.ok(response.confidence < response.confidenceThreshold)
     else assert.ok(response.confidence >= response.confidenceThreshold)
     if (response.treeId === request.treeId) assert.equal(response.parcelId, request.parcelId)
@@ -65,7 +65,7 @@ test('le contrat gRPC reprend variétés, confiance et statut de l’OpenAPI', a
   }
   assert.match(contract, /confidence:/)
   assert.match(proto, /float confidence\s*=/)
-  assert.match(contract, /enum:\s*\[certain, variété incertaine\]/)
+  assert.match(contract, /enum:\s*\[sur, incertain\]/)
   assert.match(proto, /CERTAIN\s*=/)
   assert.match(proto, /VARIETY_UNCERTAIN\s*=/)
   assert.match(proto, /string tree_id\s*=/)

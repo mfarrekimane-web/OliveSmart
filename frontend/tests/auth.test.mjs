@@ -26,6 +26,23 @@ test('ajoute le jeton Bearer à la requête', async () => {
   assert.equal(new Headers(captured.init.headers).get('Content-Type'), 'application/json')
 })
 
+test('retire Content-Type pour FormData et conserve le jeton Bearer', async () => {
+  const { createAuthenticatedFetch } = await vite.ssrLoadModule('/src/features/auth/session.ts')
+  let captured
+  const call = createAuthenticatedFetch(async () => 'jeton-test', async (url, init) => {
+    captured = { url, init }
+    return new Response(null, { status: 204 })
+  })
+  await call('/api/varieties/predict', {
+    method: 'POST',
+    body: new FormData(),
+    headers: { 'Content-Type': 'multipart/form-data' },
+  })
+  const headers = new Headers(captured.init.headers)
+  assert.equal(headers.get('Authorization'), 'Bearer jeton-test')
+  assert.equal(headers.get('Content-Type'), null)
+})
+
 test('n’envoie aucune requête si la session Keycloak simulée ne fournit pas de jeton', async () => {
   const { createAuthenticatedFetch } = await vite.ssrLoadModule('/src/features/auth/session.ts')
   let called = false
