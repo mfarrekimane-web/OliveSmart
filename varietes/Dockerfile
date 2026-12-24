@@ -7,7 +7,7 @@ ENV VARIETES_MODELE=/models/olivesmart_varietes_ensemble.joblib \
     HF_HOME=/cache
 
 COPY requirements.txt ./
-RUN pip install --no-cache-dir torch torchvision --index-url https://download.pytorch.org/whl/cpu \
+RUN pip install --no-cache-dir torch torchvision --extra-index-url https://download.pytorch.org/whl/cpu \
     && pip install --no-cache-dir -r requirements.txt
 
 COPY . ./

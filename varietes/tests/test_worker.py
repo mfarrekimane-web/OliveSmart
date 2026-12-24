@@ -92,3 +92,19 @@ def test_normalisation_name_maps_to_mean_and_standard_deviation(name, expected):
 def test_normalisation_unknown_name_raises_clear_error():
     with pytest.raises(ValueError, match="normalisation inconnue: autre"):
         worker._normalisation("autre")
+
+
+def test_grpc_server_uses_64_mib_message_limits(monkeypatch):
+    captured = {}
+
+    def fake_server(executor, options):
+        captured["options"] = options
+        return object()
+
+    monkeypatch.setattr(worker.grpc, "server", fake_server)
+    worker.create_grpc_server()
+
+    assert list(captured["options"]) == [
+        ("grpc.max_receive_message_length", 64 * 1024 * 1024),
+        ("grpc.max_send_message_length", 64 * 1024 * 1024),
+    ]
