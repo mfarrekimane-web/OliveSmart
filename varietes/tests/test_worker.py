@@ -76,3 +76,19 @@ def test_softmax_temperature_uses_temperature_then_threshold():
 def test_default_threshold_is_065():
     model = worker.VarietyModel("fichier-de-modele-absent.joblib")
     assert model.threshold == pytest.approx(0.65)
+
+
+@pytest.mark.parametrize(
+    ("name", "expected"),
+    [
+        ("imagenet", worker.IMNET),
+        ("clip", worker.CLIP),
+    ],
+)
+def test_normalisation_name_maps_to_mean_and_standard_deviation(name, expected):
+    assert worker._normalisation(name) == expected
+
+
+def test_normalisation_unknown_name_raises_clear_error():
+    with pytest.raises(ValueError, match="normalisation inconnue: autre"):
+        worker._normalisation("autre")

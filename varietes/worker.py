@@ -2,9 +2,11 @@
 from __future__ import annotations
 
 import io
+import gc
 import os
 import sys
 import threading
+import time
 from concurrent import futures
 from pathlib import Path
 
@@ -32,6 +34,16 @@ CLASSES = ["Haouzia", "Languedoc", "Menara"]
 DEFAULT_THRESHOLD = 0.65
 IMNET = ([.485, .456, .406], [.229, .224, .225])
 CLIP = ([.48145466, .4578275, .40821073], [.26862954, .26130258, .27577711])
+
+
+def _normalisation(name):
+    if not isinstance(name, str):
+        return name
+    normalisations = {"imagenet": IMNET, "clip": CLIP}
+    try:
+        return normalisations[name.lower()]
+    except KeyError:
+        raise ValueError(f"normalisation inconnue: {name}") from None
 
 
 def _get(obj, name, default=None):
@@ -75,7 +87,6 @@ class VarietyModel:
         self.path = path
         self.lock = threading.Lock()
         self.bundle = None
-        self.extractors = {}
         self.fallback = not Path(path).is_file()
         self.simulated = DummyClassifier(strategy="prior")
         self.simulated.fit([[0], [1], [2]], [0, 1, 2])
@@ -88,66 +99,97 @@ class VarietyModel:
         else:
             self.classes, self.temperature, self.threshold, self.members = CLASSES, 1., DEFAULT_THRESHOLD, []
 
-    def _load_extractor(self, member):
-        key = str(_get(member, "nom", id(member)))
-        if key in self.extractors:
-            return self.extractors[key]
+    def _load_extractor(self, members):
         import torch
+        member = members[0]
         kind = str(_get(member, "extracteur", "timm")).lower()
         name = _get(member, "modele")
         if "open_clip" in kind or "clip" in kind:
             import open_clip
             model = open_clip.create_model(name or "hf-hub:imageomics/bioclip-2", pretrained=None)
-            fn = model.encode_image
-            norm = _get(member, "normalisation", CLIP)
+            encode = model.encode_image
         else:
             import timm
             model = timm.create_model(name, pretrained=True, num_classes=0, dynamic_img_size=True)
-            def fn(x, m=model):
+
+            def encode(x, m=model):
                 tokens = m.forward_features(x)
                 return torch.cat((tokens[:, 0], tokens[:, m.num_prefix_tokens:].mean(1)), 1)
-            norm = _get(member, "normalisation", IMNET)
+
         device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
         model.to(device).eval()
-        self.extractors[key] = (model, fn, norm, device)
-        return self.extractors[key]
+        print(f"Extracteur chargé: {_get(member, 'nom', name)}", flush=True)
+        return model, encode, device
 
-    def _member_probability(self, member, image):
+    def _member_features(self, member, images, encode, device):
         import torch
-        model, encode, norm, device = self._load_extractor(member)
         size = int(_get(member, "taille_tuile", 448))
         zone_list = _get(member, "zones", ["6tuiles"])
         zone_list = [zone_list] if isinstance(zone_list, str) else zone_list
-        classifier = _get(member, "classifieur", _get(member, "classifier"))
-        vectors = []
-        for zone in zone_list:
-            batch = np.stack([np.asarray(t, dtype=np.float32) / 255 for t in _tiles(image, zone, size)])
-            mean, std = (torch.tensor(v, device=device).view(1, 3, 1, 1) for v in norm)
-            tensor = torch.from_numpy(batch).permute(0, 3, 1, 2).to(device)
-            tensor = (tensor - mean) / std
-            with torch.inference_mode():
-                features = encode(tensor).float().mean(0, keepdim=True).cpu().numpy()
-            vectors.append(features)
-        features = np.concatenate(vectors, axis=1)
-        if bool(_get(member, "correction_par_seance", False)):
-            correction = _get(member, "correction")
-            if correction is not None:
-                features = features - np.asarray(correction)
-        p = classifier.predict_proba(features)[0]
-        result = np.zeros(len(self.classes), dtype=float)
-        for label, value in zip(classifier.classes_, p):
-            result[self.classes.index(label) if isinstance(label, str) else int(label)] = value
+        kind = str(_get(member, "extracteur", "timm")).lower()
+        default_norm = "clip" if "clip" in kind else "imagenet"
+        mean_values, std_values = _normalisation(_get(member, "normalisation", default_norm))
+        mean = torch.tensor(mean_values, device=device).view(1, 3, 1, 1)
+        std = torch.tensor(std_values, device=device).view(1, 3, 1, 1)
+        result = []
+        for image_index, image in enumerate(images, start=1):
+            vectors = []
+            for zone in zone_list:
+                tiles = _tiles(image, zone, size)
+                batch = np.stack([np.asarray(tile, dtype=np.float32) / 255 for tile in tiles])
+                tensor = torch.from_numpy(batch).permute(0, 3, 1, 2).to(device)
+                tensor = (tensor - mean) / std
+                with torch.inference_mode():
+                    vector = encode(tensor).float().mean(0, keepdim=True).cpu().numpy()
+                vectors.append(vector)
+            features = np.concatenate(vectors, axis=1)
+            if bool(_get(member, "correction_par_seance", False)):
+                correction = _get(member, "correction")
+                if correction is not None:
+                    features = features - np.asarray(correction)
+            result.append(features)
+            print(f"Photo traitée: {image_index}/{len(images)} par {_get(member, 'nom', 'membre')}", flush=True)
         return result
+
+    def _member_probabilities(self, member, features_by_photo):
+        classifier = _get(member, "classifieur", _get(member, "classifier"))
+        probabilities = []
+        for features in features_by_photo:
+            p = classifier.predict_proba(features)[0]
+            result = np.zeros(len(self.classes), dtype=float)
+            for label, value in zip(classifier.classes_, p):
+                result[self.classes.index(label) if isinstance(label, str) else int(label)] = value
+            probabilities.append(result)
+        return probabilities
 
     def predict(self, photo_bytes):
         if self.fallback:
             return np.asarray(self.simulated.predict_proba([[0]])[0], dtype=float)
-        photo_probs = []
-        for raw in photo_bytes:
-            image = Image.open(io.BytesIO(raw)).convert("RGB")
-            with self.lock:
-                member_probs = [self._member_probability(m, image) for m in self.members]
-            photo_probs.append(np.mean(member_probs, axis=0))
+        import torch
+        torch.set_num_threads(max(1, os.cpu_count() or 1))
+        images = [Image.open(io.BytesIO(raw)).convert("RGB") for raw in photo_bytes]
+        probabilities_by_photo = [[] for _ in images]
+        groups = {}
+        for member in self.members:
+            key = (str(_get(member, "extracteur", "timm")).lower(), _get(member, "modele"))
+            groups.setdefault(key, []).append(member)
+        with self.lock:
+            for group in groups.values():
+                started = time.monotonic()
+                model, encode, device = self._load_extractor(group)
+                try:
+                    for member in group:
+                        member_features = self._member_features(member, images, encode, device)
+                        member_probs = self._member_probabilities(member, member_features)
+                        for index, probabilities in enumerate(member_probs):
+                            probabilities_by_photo[index].append(probabilities)
+                finally:
+                    del encode, model
+                    gc.collect()
+                    if device.type == "cuda":
+                        torch.cuda.empty_cache()
+                    print(f"Extracteur libéré, durée: {time.monotonic() - started:.1f} s", flush=True)
+        photo_probs = [np.mean(member_probs, axis=0) for member_probs in probabilities_by_photo]
         averaged = np.mean(photo_probs, axis=0, keepdims=True)
         return _softmax_temperature(averaged, self.temperature)[0]
 
