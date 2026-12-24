@@ -32,6 +32,11 @@ except ImportError:
 
 CLASSES = ["Haouzia", "Languedoc", "Menara"]
 DEFAULT_THRESHOLD = 0.65
+GRPC_MAX_MESSAGE_LENGTH = 64 * 1024 * 1024
+GRPC_SERVER_OPTIONS = (
+    ("grpc.max_receive_message_length", GRPC_MAX_MESSAGE_LENGTH),
+    ("grpc.max_send_message_length", GRPC_MAX_MESSAGE_LENGTH),
+)
 IMNET = ([.485, .456, .406], [.229, .224, .225])
 CLIP = ([.48145466, .4578275, .40821073], [.26862954, .26130258, .27577711])
 
@@ -221,11 +226,17 @@ def main():
     if not model_path.is_file():
         raise SystemExit(f"Modèle de variétés introuvable : {model_path}")
     model = VarietyModel(str(model_path))
-    server = grpc.server(futures.ThreadPoolExecutor(max_workers=4))
+    server = create_grpc_server()
     variety_pb2_grpc.add_VarietyClassificationServiceServicer_to_server(Service(model), server)
     server.add_insecure_port(os.environ.get("VARIETES_GRPC_ADDRESS", "[::]:50053"))
     server.start()
     server.wait_for_termination()
+
+
+def create_grpc_server():
+    return grpc.server(
+        futures.ThreadPoolExecutor(max_workers=4), options=GRPC_SERVER_OPTIONS
+    )
 
 
 if __name__ == "__main__":
