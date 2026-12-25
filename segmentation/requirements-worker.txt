@@ -1,0 +1,4 @@
+-r requirements.txt
+minio==7.2.20
+grpcio>=1.70,<2
+grpcio-tools>=1.70,<2

@@ -7,14 +7,11 @@ services:
       dockerfile: comptage/Dockerfile
     environment:
       OLIVESMART_MODEL_PATH: /models/${OLIVESMART_MODEL_FILENAME:-best.pt}
-      OLIVESMART_SEGMENTATION_WEIGHTS: /segmentation-models/unet_resnet34.pt
-      OLIVESMART_SEGMENTATION_ADDRESS: 0.0.0.0:50052
       OLIVESMART_MINIO_ENDPOINT: http://minio:9000
       OLIVESMART_MINIO_USERNAME: ${OLIVESMART_MINIO_USERNAME:-olivesmart}
       OLIVESMART_MINIO_PASSWORD: ${OLIVESMART_MINIO_PASSWORD:-olivesmart-dev-password}
       OLIVESMART_MINIO_BUCKET: ${OLIVESMART_MINIO_BUCKET:-olivesmart-detections}
     volumes:
-      - "${OLIVESMART_SEGMENTATION_MODELS:-./modeles}:/segmentation-models:ro"
       - type: bind
         source: ${OLIVESMART_WEIGHTS:-./modeles/best.pt}
         target: /models/${OLIVESMART_MODEL_FILENAME:-best.pt}
@@ -24,6 +21,36 @@ services:
     ports:
       - "127.0.0.1:${OLIVESMART_GRPC_PORT:-50051}:50051"
       - "127.0.0.1:${OLIVESMART_HEALTH_PORT:-8000}:8000"
+
+  segmentation-worker:
+    build:
+      context: .
+      dockerfile: segmentation/Dockerfile
+      target: runtime
+    environment:
+      OLIVESMART_SEGMENTATION_WEIGHTS: /models/unet_resnet34.pt
+      OLIVESMART_SEGMENTATION_ADDRESS: 0.0.0.0:50052
+      OLIVESMART_MINIO_ENDPOINT: http://minio:9000
+      OLIVESMART_MINIO_USERNAME: ${OLIVESMART_MINIO_USERNAME:-olivesmart}
+      OLIVESMART_MINIO_PASSWORD: ${OLIVESMART_MINIO_PASSWORD:-olivesmart-dev-password}
+      OLIVESMART_MINIO_BUCKET: ${OLIVESMART_MINIO_BUCKET:-olivesmart-detections}
+      OMP_NUM_THREADS: 2
+    depends_on:
+      minio:
+        condition: service_healthy
+    volumes:
+      - type: bind
+        source: ${OLIVESMART_SEGMENTATION_MODELS:-./modeles}/unet_resnet34.pt
+        target: /models/unet_resnet34.pt
+        read_only: true
+        bind:
+          create_host_path: false
+    healthcheck:
+      test: ["CMD", "python", "-c", "import socket; socket.create_connection(('127.0.0.1', 50052), timeout=2).close()"]
+      interval: 10s
+      timeout: 3s
+      retries: 6
+      start_period: 30s
 
   minio:
     build: ./storage/minio
@@ -72,6 +99,8 @@ services:
         condition: service_healthy
       olive-vision-worker:
         condition: service_healthy
+      orchard-inventory-service:
+        condition: service_started
     environment:
       OLIVESMART_WORKER: olive-vision-worker:50051
       OLIVESMART_INVENTORY_ENDPOINT: http://orchard-inventory-service:8080
@@ -110,8 +139,10 @@ services:
         condition: service_healthy
       minio:
         condition: service_healthy
+      segmentation-worker:
+        condition: service_healthy
     environment:
-      OLIVESMART_SEGMENTATION_WORKER: ${OLIVESMART_SEGMENTATION_WORKER:-olive-vision-worker:50052}
+      OLIVESMART_SEGMENTATION_WORKER: ${OLIVESMART_SEGMENTATION_WORKER:-segmentation-worker:50052}
       OLIVESMART_POSTGIS_DB: ${OLIVESMART_POSTGIS_DB:-olivesmart}
       OLIVESMART_POSTGIS_USER: ${OLIVESMART_POSTGIS_USER:-olivesmart}
       OLIVESMART_POSTGIS_PASSWORD: ${OLIVESMART_POSTGIS_PASSWORD:-olivesmart-dev-password}

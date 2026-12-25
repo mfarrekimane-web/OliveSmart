@@ -36,7 +36,7 @@ class CrownSegmentation {
 
     CrownSegmentation(JdbcClient db, TransactionTemplate transaction, CountingResults counting, MinioClient minio,
                       @Value("${OLIVESMART_MINIO_BUCKET:olivesmart-detections}") String bucket,
-                      @Value("${OLIVESMART_SEGMENTATION_WORKER:olive-vision-worker:50051}") String worker) {
+                      @Value("${OLIVESMART_SEGMENTATION_WORKER:segmentation-worker:50052}") String worker) {
         this.db = db;
         this.transaction = transaction;
         this.counting = counting;

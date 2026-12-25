@@ -5,6 +5,10 @@ services:
     volumes: !reset []
     environment:
       OLIVESMART_MODEL_PATH: /models/best.pt
+  segmentation-worker:
+    image: ${OLIVESMART_REGISTRY:-localhost:5000/olivesmart}/segmentation-worker:${OLIVESMART_TAG:-v1}
+    build: !reset null
+    volumes: !reset []
   varietes-worker:
     image: ${OLIVESMART_REGISTRY:-localhost:5000/olivesmart}/varietes-worker:${OLIVESMART_TAG:-v1}
     build: !reset null

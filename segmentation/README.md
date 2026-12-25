@@ -11,15 +11,15 @@ docker compose exec -T postgis psql -U olivesmart -d olivesmart -c '\dt'
 
 Les identifiants par défaut correspondent à `.env.example`. Le script SQL crée les tables `parcelle` et `arbre` à l’initialisation d’un volume neuf. PostgreSQL est joignable sur `postgis:5432` depuis le réseau Compose.
 
-## Contrat de segmentation
+## Service de segmentation
 
-Le contrat proposé dans [segmentation.proto](segmentation.proto) garde les mêmes identifiants de parcelle et de job que le comptage. Le futur appel gRPC fournit une clé d’image et renvoie une clé de masque PNG dans MinIO. Le masque a le même repère pixel et les mêmes dimensions que l’image soumise au job. Les statuts asynchrones restent gérés au niveau du service de jobs.
+Le worker séparé `segmentation-worker` utilise le contrat [segmentation.proto](segmentation.proto). L’inventaire appelle son endpoint gRPC interne `segmentation-worker:50052` après validation du job de comptage. Le worker lit l’image depuis MinIO, exécute U-Net avec encodeur ResNet34 et écrit un masque PNG dans le même bucket. Le masque conserve le repère pixel et les dimensions de l’image. Le worker de comptage ne charge ni U-Net ni ses poids.
 
 L’interface utilise les exemples locaux pendant la préparation du traitement. Le contrat et le SQL servent de base au raccordement du worker et aux routes d’inventaire.
 
 ## Poids U-Net
 
-Le notebook entraîne `smp.Unet` avec `encoder_name="resnet34"` et `classes=1`, puis exporte le dictionnaire de poids `unet_resnet34.pt`. Conserver les poids en local sous `modeles/unet_resnet34.pt`.
+Le notebook entraîne `smp.Unet` avec `encoder_name="resnet34"` et `classes=1`, puis exporte le dictionnaire de poids `unet_resnet34.pt`. Conserver les poids en local sous `modeles/unet_resnet34.pt`. Compose monte ce fichier en lecture seule dans le conteneur Segmentation.
 
 L’inférence CPU utilise la normalisation ImageNet et le seuil du notebook. Depuis la racine, dans un environnement Python disposant des dépendances de `segmentation/requirements.txt` :
 

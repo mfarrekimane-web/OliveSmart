@@ -98,7 +98,7 @@ if __name__ == "__main__":
     with ThreadPoolExecutor(max_workers=1) as pool:
         server = grpc.server(pool)
         register_segmentation(server, os.environ["OLIVESMART_SEGMENTATION_WEIGHTS"])
-        server.add_insecure_port(os.environ.get("OLIVESMART_GRPC_ADDRESS", "127.0.0.1:50051"))
+        server.add_insecure_port(os.environ.get("OLIVESMART_SEGMENTATION_ADDRESS", "127.0.0.1:50052"))
         server.start()
         LOG.info("Segmentation gRPC prête")
         server.wait_for_termination()

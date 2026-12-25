@@ -35,7 +35,7 @@ L’inventaire lit `<jobId>/job.json` dans le même bucket MinIO que le comptage
 
 ## Segmenter les couronnes du comptage
 
-Placer `unet_resnet34.pt` dans `modeles/` ou le répertoire défini par `OLIVESMART_SEGMENTATION_MODELS`. Le worker commun ouvre le port gRPC interne `50052` pour la segmentation quand ce poids est présent. Démarrer le comptage et l’inventaire via le Compose commun.
+Placer `unet_resnet34.pt` dans `modeles/` ou le répertoire défini par `OLIVESMART_SEGMENTATION_MODELS`. Le service séparé `segmentation-worker` ouvre le port gRPC interne `50052`. L’inventaire l’appelle sur le réseau Compose ; le worker YOLO de comptage n’héberge plus la segmentation. Démarrer le comptage, la segmentation et l’inventaire via le Compose commun.
 
 Dans **Couronnes et carte**, charger la parcelle enregistrée, puis reprendre l’identifiant du job terminé affiché dans **Comptage** et sélectionner **Segmenter**. Le worker produit un PNG dans MinIO, associé au job et à la parcelle dans PostGIS. La photo du job et le masque sont affichés à la même échelle. La carte continue de placer les arbres dont le GPS est connu.
 
