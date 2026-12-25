@@ -16,7 +16,7 @@ Consultez [l’état du worker](http://127.0.0.1:8000/health) et, au besoin, `do
 1. Placez les fichiers entraînés dans `modeles/best.pt`, `modeles/unet_resnet34.pt` et `modeles/varietes/olivesmart_varietes_ensemble.joblib`. Les chemins sont configurables dans `.env`.
 2. Copiez `.env.example` vers `.env` et définissez `KEYCLOAK_ADMIN_PASSWORD` pour administrer le serveur local. [Définissez le mot de passe d’un compte de démonstration](auth/keycloak/README.md) pour tester la connexion.
 3. À la racine, lancez `docker compose --profile varietes up --build -d`. Sans les poids Variétés, lancez `docker compose up --build -d` pour démarrer les autres services.
-4. Lancez le [frontend React](frontend/README.md) et ouvrez [OliveSmart](http://127.0.0.1:5173/).
+4. Lancez le frontend sur une origine autorisée par Keycloak : `cd frontend && npm run dev -- --host 127.0.0.1 --port 5173 --strictPort`. Ouvrez [OliveSmart](http://127.0.0.1:5173/).
 
 Le profil `varietes` ajoute le worker de classification. La passerelle initialise les tables de prédiction dans PostGIS et valide les jetons Keycloak avant de transmettre les demandes au worker.
 
@@ -28,12 +28,15 @@ Pour charger une parcelle enregistrée, démarrer le [service d’inventaire](in
 
 ## Pipeline Jenkins
 
-Le fichier [Jenkinsfile](Jenkinsfile) récupère le dépôt, installe les dépendances React à partir de `package-lock.json`, compile TypeScript et React, puis archive `frontend/dist/`.
+Le fichier [Jenkinsfile](Jenkinsfile) récupère le dépôt, installe les dépendances React à partir de `package-lock.json`, compile le frontend, lance les contrôles en parallèle, analyse les sources avec SonarQube et archive `frontend/dist/`.
 
-1. Dans **Manage Jenkins → Plugins**, vérifier que **NodeJS** est installé. Dans **Manage Jenkins → Tools**, ajouter une installation Node.js 24 et la nommer exactement **Node 24**.
+1. Dans **Manage Jenkins → Plugins**, installer **NodeJS** et **SonarQube Scanner for Jenkins**. Dans **Manage Jenkins → Tools**, ajouter Node.js 24 sous le nom **Node 24** et SonarScanner sous le nom **SonarScanner**.
 2. Créer un projet **Pipeline** et choisir **Pipeline script from SCM**, puis **Git**.
-3. Saisir `https://github.com/mfarrekimane-web/OliveSmart.git`, la branche `*/imane-mfarrek` et le chemin `Jenkinsfile`.
-4. Cliquer sur **Build Now**. Dans **Console Output**, repérer les étapes de récupération, d’installation et de compilation. Les fichiers compilés apparaissent dans les artefacts du build réussi.
+3. Dans **Manage Jenkins → System**, déclarer le serveur sous le nom **OliveSmart SonarQube** et stocker son jeton dans Jenkins Credentials. Configurer dans SonarQube le webhook `https://<jenkins>/sonarqube-webhook/` pour le Quality Gate.
+4. Saisir `https://github.com/mfarrekimane-web/OliveSmart.git`, la branche à analyser (par exemple `*/feat/correction-authentification` après publication) et le chemin `Jenkinsfile`.
+5. Cliquer sur **Build Now**. Dans **Console Output**, repérer les étapes de tests et d’analyse SonarQube. Les fichiers compilés apparaissent dans les artefacts d’un build réussi.
+
+L’analyse est configurée dans `sonar-project.properties` avec la clé `olivesmart`. Le pipeline s’arrête si le Quality Gate échoue. Les noms **SonarScanner** et **OliveSmart SonarQube** doivent correspondre à ceux enregistrés dans Jenkins; aucun jeton SonarQube ne doit être ajouté au dépôt.
 
 ### Vérifier le comptage dans Jenkins
 
@@ -46,6 +49,14 @@ L’étape **Tester le comptage** lance les tests du formulaire. Pour tester aus
 Après publication de la branche à tester, sélectionnez cette branche dans le job. Dans la console du build, l’étape **Tester la carte et la segmentation** exécute `bash ci/test-carte-segmentation.sh`. Le même script se lance localement depuis la racine du dépôt avec Node.js 24 et les dépendances du frontend installées.
 
 Le test gRPC envoie la photo d’exemple du dépôt et vérifie que le total correspond aux rectangles, que les rectangles restent dans la photo et que neuf tuiles ont été traitées. Depuis le dépôt, lancez `bash ci/test-comptage.sh` après l’installation des dépendances React. Définissez la même variable d’adresse pour inclure le vrai modèle. Les variables facultatives `OLIVESMART_COUNTING_GRPC_IMAGE` et `OLIVESMART_COUNTING_EXPECTED` permettent de tester une autre photo et un total attendu.
+
+## Bilan des raccordements J4
+
+La page **Couronnes et carte** présente le total d’arbres, les positions disponibles, les arbres sans coordonnées et l’état du masque. Ces indicateurs sont calculés à partir de l’inventaire chargé. Le dépôt ne contient pas de service `analytics-service`; la page le signale et n’invente pas de statistiques externes. Les services météo et satellite ne sont pas présents dans Compose, donc leurs données sont indiquées comme indisponibles.
+
+Pour Variétés, une prédiction incertaine est enregistrée dans `verification_variete` et signalée à l’écran. Un compte portant le rôle Keycloak `admin` peut corriger la variété depuis le résultat; la correction enregistre la valeur, le réviseur et la date sans écraser la prédiction du modèle. Le contrôle d’accès Jenkins couvre 401 sans jeton, 403 pour une autre exploitation et le rôle requis pour la correction. L’inventaire n’associe pas encore les parcelles à une exploitation; limiter les réviseurs admin à leur exploitation demanderait ce raccordement. Le service de notifications est absent.
+
+Dans Jenkins, l’étape **Tester la carte et la segmentation** se relance avec **Build Now**; sa sortie se lit dans **Console Output** sous le nom de l’étape. L’étape **Tester l’authentification et les varietes** contient les contrôles JWT. Pour exécuter ces vérifications localement, lancez `bash ci/test-carte-segmentation.sh` et `bash ci/test-varietes-auth.sh` depuis la racine.
 
 ## Démarrer avec les images de l’équipe
 

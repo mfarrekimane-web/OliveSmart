@@ -101,6 +101,16 @@ class VarietyModel:
             self.temperature = float(_get(self.bundle, "temperature", 1.0))
             self.threshold = float(_get(self.bundle, "seuil_incertain", DEFAULT_THRESHOLD))
             self.members = list(_get(self.bundle, "membres", _get(self.bundle, "members", [])))
+            selected_member = os.environ.get("VARIETES_MEMBER", "").strip()
+            if selected_member:
+                selected = [member for member in self.members if _get(member, "nom") == selected_member]
+                if len(selected) != 1:
+                    available = ", ".join(str(_get(member, "nom")) for member in self.members)
+                    raise ValueError(f"Membre variétés inconnu: {selected_member}. Disponibles: {available}")
+                self.members = selected
+                self.temperature = float(_get(selected[0], "temperature", 1.0))
+                self.threshold = float(_get(selected[0], "seuil_incertain", DEFAULT_THRESHOLD))
+                print(f"Mode variété limité au membre: {selected_member}", flush=True)
         else:
             self.classes, self.temperature, self.threshold, self.members = CLASSES, 1., DEFAULT_THRESHOLD, []
 

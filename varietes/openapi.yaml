@@ -109,6 +109,41 @@ paths:
                         count: 1
         '404':
           description: Parcelle inconnue
+  /api/varieties/verification/{parcelId}/{treeId}:
+    put:
+      summary: Enregistrer la correction humaine d'une prédiction incertaine
+      operationId: verifyVarietyPrediction
+      description: Réservé au rôle Keycloak admin. La prédiction du modèle est conservée séparément.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: parcelId
+          in: path
+          required: true
+          schema: { type: string }
+        - name: treeId
+          in: path
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CorrectionRequest'
+      responses:
+        '200':
+          description: Correction enregistrée avec l'identité du réviseur
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CorrectionResponse'
+        '400':
+          description: Variété non prise en charge
+        '403':
+          description: Le rôle admin est requis
+        '404':
+          description: Aucun cas n'est en attente pour cet arbre
 components:
   securitySchemes:
     bearerAuth:
@@ -161,6 +196,19 @@ components:
           type: string
           enum: [sur, incertain]
           description: incertain si confidence < confidenceThreshold
+    CorrectionRequest:
+      type: object
+      required: [variety]
+      properties:
+        variety: { $ref: '#/components/schemas/Variety' }
+    CorrectionResponse:
+      type: object
+      required: [parcelId, treeId, verifiedVariety, verifiedBy]
+      properties:
+        parcelId: { type: string }
+        treeId: { type: string }
+        verifiedVariety: { $ref: '#/components/schemas/Variety' }
+        verifiedBy: { type: string }
     VarietyCount:
       type: object
       required: [variety, count]

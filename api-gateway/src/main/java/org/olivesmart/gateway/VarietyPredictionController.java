@@ -6,6 +6,8 @@ import io.grpc.ManagedChannelBuilder;
 import io.grpc.StatusRuntimeException;
 import jakarta.annotation.PreDestroy;
 import java.util.List;
+import java.util.Collection;
+import java.util.Map;
 import java.util.concurrent.TimeUnit;
 import org.olivesmart.varieties.v1.ClassifyTreeRequest;
 import org.olivesmart.varieties.v1.ClassifyTreeResponse;
@@ -16,9 +18,13 @@ import org.springframework.http.codec.multipart.FilePart;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestPart;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
@@ -42,6 +48,39 @@ public class VarietyPredictionController {
                              double confidenceThreshold, String status) {}
     public record VarietyCount(String variety, int count) {}
     public record Distribution(String parcelId, int trees, List<VarietyCount> varieties) {}
+    public record CorrectionRequest(String variety) {}
+    public record CorrectionResponse(String parcelId, String treeId, String verifiedVariety, String verifiedBy) {}
+
+    @PutMapping("/api/varieties/verification/{parcelId}/{treeId}")
+    public Mono<CorrectionResponse> correctPrediction(
+            @PathVariable String parcelId,
+            @PathVariable String treeId,
+            @RequestBody CorrectionRequest correction,
+            @AuthenticationPrincipal Jwt jwt) {
+        if (!hasAdminRole(jwt)) {
+            return Mono.error(new ResponseStatusException(HttpStatus.FORBIDDEN, "Le rôle admin est requis pour valider une variété"));
+        }
+        if (correction == null || !List.of("Haouzia", "Languedoc", "Menara").contains(correction.variety())) {
+            return Mono.error(new ResponseStatusException(HttpStatus.BAD_REQUEST, "Variété de correction invalide"));
+        }
+        String reviewer = jwt.getClaimAsString("preferred_username");
+        if (reviewer == null || reviewer.isBlank()) reviewer = jwt.getSubject();
+        final String verifiedBy = reviewer;
+        return Mono.fromCallable(() -> {
+            int updated = jdbc.sql("UPDATE verification_variete SET verified_variety=:v, verified_by=:u, verified_at=now() WHERE parcel_id=:p AND tree_id=:t")
+                    .param("v", correction.variety()).param("u", verifiedBy).param("p", parcelId).param("t", treeId).update();
+            if (updated == 0) throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Aucun cas à vérifier pour cet arbre");
+            return new CorrectionResponse(parcelId, treeId, correction.variety(), verifiedBy);
+        }).subscribeOn(Schedulers.boundedElastic());
+    }
+
+    private static boolean hasAdminRole(Jwt jwt) {
+        if (jwt == null) return false;
+        Object access = jwt.getClaims().get("realm_access");
+        if (!(access instanceof Map<?, ?> realmAccess)) return false;
+        Object roles = realmAccess.get("roles");
+        return roles instanceof Collection<?> collection && collection.contains("admin");
+    }
 
     @PostMapping(path = "/api/varieties/predict", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public Mono<Prediction> predict(@RequestPart String parcelId, @RequestPart String treeId,
@@ -84,7 +123,7 @@ public class VarietyPredictionController {
     private ClassifyTreeResponse classify(ClassifyTreeRequest request) {
         try {
             return VarietyClassificationServiceGrpc.newBlockingStub(channel)
-                    .withDeadlineAfter(120, TimeUnit.SECONDS)
+                    .withDeadlineAfter(300, TimeUnit.SECONDS)
                     .classifyTree(request);
         } catch (StatusRuntimeException error) {
             throw switch (error.getStatus().getCode()) {

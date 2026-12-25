@@ -87,6 +87,31 @@ pipeline {
                         sh 'bash ci/test-varietes-auth.sh'
                     }
                 }
+
+                stage('Verifier la configuration SonarQube') {
+                    steps {
+                        sh 'node --test ci/test-jenkins-sonar.test.mjs'
+                    }
+                }
+            }
+        }
+
+        stage('Analyser avec SonarQube') {
+            steps {
+                script {
+                    def scannerHome = tool 'SonarScanner'
+                    withSonarQubeEnv('OliveSmart SonarQube') {
+                        sh "${scannerHome}/bin/sonar-scanner"
+                    }
+                }
+            }
+        }
+
+        stage('Quality Gate SonarQube') {
+            steps {
+                timeout(time: 5, unit: 'MINUTES') {
+                    waitForQualityGate abortPipeline: true
+                }
             }
         }
     }
