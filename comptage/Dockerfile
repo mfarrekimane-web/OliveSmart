@@ -1,4 +1,4 @@
-FROM python:3.13-slim-bookworm
+FROM python:3.13-slim-bookworm AS runtime
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
@@ -29,3 +29,10 @@ EXPOSE 50051 50052 8000
 HEALTHCHECK --interval=30s --timeout=3s --start-period=30s \
     CMD ["python", "-c", "from os import getenv; from urllib.request import urlopen; urlopen('http://127.0.0.1:' + getenv('OLIVESMART_HTTP_PORT', '8000') + '/health', timeout=2).close()"]
 CMD ["python", "worker.py"]
+
+FROM runtime AS bundled
+COPY modeles/best.pt /models/best.pt
+COPY modeles/unet_resnet34.pt /segmentation-models/unet_resnet34.pt
+ENV OLIVESMART_SEGMENTATION_WEIGHTS=/segmentation-models/unet_resnet34.pt
+
+FROM runtime AS standalone

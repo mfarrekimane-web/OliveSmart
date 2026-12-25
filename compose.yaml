@@ -170,7 +170,17 @@ services:
         read_only: true
         bind:
           create_host_path: false
-      - varietes-hf-cache:/cache
+      - "${OLIVESMART_HF_CACHE:-varietes-hf-cache}:/cache"
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import socket; socket.create_connection(('127.0.0.1', 50053), timeout=2).close()"
+      interval: 10s
+      timeout: 3s
+      retries: 6
+      start_period: 30s
 
 volumes:
   minio-data:

@@ -1,0 +1,13 @@
+services:
+  olive-vision-worker:
+    build:
+      context: .
+      dockerfile: comptage/Dockerfile
+      target: bundled
+  varietes-worker:
+    build:
+      context: ./varietes
+      target: bundled
+      additional_contexts:
+        weights: ./modeles/varietes
+        hf: ${OLIVESMART_HF_CACHE:-./modeles/huggingface}

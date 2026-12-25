@@ -1,0 +1,12 @@
+services:
+  olive-vision-worker:
+    image: ${OLIVESMART_REGISTRY:-localhost:5000/olivesmart}/olive-vision-worker:${OLIVESMART_TAG:-v1}
+    build: !reset null
+    volumes: !reset []
+    environment:
+      OLIVESMART_MODEL_PATH: /models/best.pt
+  varietes-worker:
+    image: ${OLIVESMART_REGISTRY:-localhost:5000/olivesmart}/varietes-worker:${OLIVESMART_TAG:-v1}
+    build: !reset null
+    volumes: !reset []
+    profiles: !reset []

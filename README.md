@@ -46,3 +46,26 @@ L’étape **Tester le comptage** lance les tests du formulaire. Pour tester aus
 Après publication de la branche à tester, sélectionnez cette branche dans le job. Dans la console du build, l’étape **Tester la carte et la segmentation** exécute `bash ci/test-carte-segmentation.sh`. Le même script se lance localement depuis la racine du dépôt avec Node.js 24 et les dépendances du frontend installées.
 
 Le test gRPC envoie la photo d’exemple du dépôt et vérifie que le total correspond aux rectangles, que les rectangles restent dans la photo et que neuf tuiles ont été traitées. Depuis le dépôt, lancez `bash ci/test-comptage.sh` après l’installation des dépendances React. Définissez la même variable d’adresse pour inclure le vrai modèle. Les variables facultatives `OLIVESMART_COUNTING_GRPC_IMAGE` et `OLIVESMART_COUNTING_EXPECTED` permettent de tester une autre photo et un total attendu.
+
+## Démarrer avec les images de l’équipe
+
+Copiez .env.example vers .env si nécessaire. Définissez OLIVESMART_REGISTRY avec le préfixe du registre privé partagé et OLIVESMART_TAG avec la version publiée. La valeur par défaut localhost:5000/olivesmart sert au marquage local. Définissez KEYCLOAK_ADMIN_PASSWORD puis [configurez le compte de démonstration](auth/keycloak/README.md).
+
+Après publication, utilisez la même version des deux images. Aucun fichier de modèle local n’est requis pour ce démarrage.
+
+    docker login
+    docker compose -f compose.yaml -f compose.registry.yaml pull olive-vision-worker varietes-worker
+    docker compose -f compose.yaml -f compose.registry.yaml up -d --build
+
+Pour un registre autre que Docker Hub, indiquez son domaine à docker login. Lancez ensuite le [frontend React](frontend/README.md). Les deux workers démarrent par défaut.
+
+## Construire les images sur la machine qui possède les modèles
+
+Placez best.pt et unet_resnet34.pt dans modeles/ et olivesmart_varietes_ensemble.joblib dans modeles/varietes/. Définissez OLIVESMART_HF_CACHE dans .env avec le dossier contenant hub/ pour BioCLIP2, DINOv2 et DINOv3. Utilisez un cache local sans identifiants. Seuls les poids, configurations et références des trois modèles sont copiés dans l’image. Le worker Variétés fonctionne hors ligne.
+
+    docker compose -f compose.yaml -f compose.registry.yaml -f compose.images.yaml build olive-vision-worker varietes-worker
+    docker compose -f compose.yaml -f compose.registry.yaml up -d --build
+
+Pour publier après validation, configurez le registre privé et le tag avant la construction, connectez-vous puis utilisez la commande suivante.
+
+    docker compose -f compose.yaml -f compose.registry.yaml push olive-vision-worker varietes-worker

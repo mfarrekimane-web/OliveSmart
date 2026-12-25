@@ -1,6 +1,8 @@
 # Worker de classification des variétés
 
-## Modèle
+Le [guide du projet](../README.md) décrit la construction avec les poids intégrés (cible bundled) et le lancement par Compose sur varietes-worker:50053. Le contrôle de santé vérifie uniquement l’ouverture du port gRPC.
+
+## Variante autonome avec modèles externes
 
 Placez `olivesmart_varietes_ensemble.joblib` dans `modeles/varietes/` à la racine du dépôt. Ce dossier est exclu de Git : partagez le modèle avec l'équipe hors Git. Le conteneur le lit à `/models/olivesmart_varietes_ensemble.joblib`.
 
@@ -23,7 +25,3 @@ docker run --rm \
 ```
 
 Le port gRPC `50053` est publié sur l'hôte. Le modèle est monté en lecture seule et le volume `/cache` conserve les téléchargements Hugging Face entre les lancements.
-
-## Démarrer avec le projet
-
-`docker compose --profile varietes up --build -d` démarre le worker sur le réseau Docker et le rend accessible à la passerelle. `OLIVESMART_VARIETY_MODEL` permet d’utiliser une autre copie du fichier entraîné. Le conteneur s’arrête avec un message explicite si les poids sont absents.
