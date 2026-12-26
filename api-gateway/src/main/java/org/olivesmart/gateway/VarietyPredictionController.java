@@ -8,7 +8,6 @@ import jakarta.annotation.PreDestroy;
 import java.util.List;
 import java.util.Collection;
 import java.util.Map;
-import java.util.concurrent.TimeUnit;
 import org.olivesmart.varieties.v1.ClassifyTreeRequest;
 import org.olivesmart.varieties.v1.ClassifyTreeResponse;
 import org.olivesmart.varieties.v1.VarietyClassificationServiceGrpc;
@@ -123,7 +122,6 @@ public class VarietyPredictionController {
     private ClassifyTreeResponse classify(ClassifyTreeRequest request) {
         try {
             return VarietyClassificationServiceGrpc.newBlockingStub(channel)
-                    .withDeadlineAfter(300, TimeUnit.SECONDS)
                     .classifyTree(request);
         } catch (StatusRuntimeException error) {
             throw switch (error.getStatus().getCode()) {
