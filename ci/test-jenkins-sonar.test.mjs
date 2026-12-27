@@ -15,6 +15,14 @@ test('la pipeline lance le scanner et attend le Quality Gate', () => {
   assert.match(pipeline, /ci\/test-jenkins-sonar\.test\.mjs/)
 })
 
+test('JaCoCo produit les rapports des trois services Java importés par SonarQube', () => {
+  for (const module of ['api-gateway', 'detection', 'inventaire']) {
+    assert.match(pipeline, new RegExp(`'${module}'`))
+  }
+  assert.match(pipeline, /"\$\{it\}\/target\/site\/jacoco\/jacoco\.xml"/)
+  assert.match(pipeline, /sonar\.coverage\.jacoco\.xmlReportPaths=/)
+})
+
 test('la configuration Sonar analyse les sources et exclut les sorties générées', () => {
   assert.match(properties, /^sonar\.projectKey=olivesmart$/m)
   assert.match(properties, /frontend\/src/)
