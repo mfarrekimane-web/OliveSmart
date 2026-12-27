@@ -1,86 +1,288 @@
 # OliveSmart
-Comptage des oliviers, segmentation des couronnes et identification des varietes.
 
-## Comptage en local
+> A web application for olive orchard monitoring: tree counting, crown segmentation, and olive variety prediction.
 
-1. Placez les poids `modeles/best.pt` et `modeles/unet_resnet34.pt`, ou copiez `.env.example` vers `.env` et indiquez leurs emplacements. Pour ONNX, renseignez aussi `OLIVESMART_MODEL_FILENAME=best.onnx`.
-2. À la racine, lancez `docker compose up --build -d`. Compose démarre séparément le worker YOLO et le worker U-Net, avec MinIO, RabbitMQ, PostGIS et les API Spring Boot.
-3. Lancez l’interface selon le [README du frontend](frontend/README.md) et ouvrez l’adresse affichée par Vite pour envoyer une photo.
+[![React](https://img.shields.io/badge/React-19-149eca?logo=react)](https://react.dev/)
+[![Spring Boot](https://img.shields.io/badge/Spring%20Boot-3.x-6db33f?logo=springboot)](https://spring.io/projects/spring-boot)
+[![Python](https://img.shields.io/badge/Python-3.11%2B-3776ab?logo=python)](https://www.python.org/)
+[![Docker Compose](https://img.shields.io/badge/Docker-Compose-2496ed?logo=docker)](https://docs.docker.com/compose/)
 
-Spring Boot reçoit la photo sur le port local 8081, la dépose dans MinIO et place le job dans RabbitMQ. Il le récupère ensuite, appelle le worker Python en gRPC sur `olive-vision-worker:50051` et enregistre le résultat dans MinIO. React interroge le service pour afficher le nombre d’arbres et leurs rectangles. Le port 8080 reste disponible pour Jenkins.
+## Overview
 
-Consultez [l’état du worker](http://127.0.0.1:8000/health) et, au besoin, `docker compose logs tree-detection-service olive-vision-worker`. Le fichier des poids est monté en lecture seule. MinIO et RabbitMQ utilisent des identifiants locaux pour le développement et restent sur le réseau Docker. Le [README du worker](comptage/README.md) décrit le contrat gRPC et les tests directs.
+OliveSmart brings the main tools for monitoring an olive orchard into one interface. Users sign in with Keycloak, upload an aerial image to count trees, view the orchard inventory and segmentation mask, and request a variety prediction from several close-up photos of the same tree.
 
-## Architecture applicative
+The repository contains a React/TypeScript frontend, three Spring Boot application services, three Python workers, and the Docker Compose configuration. Trained model files are supplied separately by the team and are not stored in Git.
 
-React/TypeScript porte l’authentification globale Keycloak. L’interface appelle les API REST de comptage (`:8081`), d’inventaire (`:8082`) et de passerelle (`:8084`). Le service de comptage utilise YOLO puis importe les arbres détectés dans l’inventaire. L’inventaire appelle le worker **Segmentation** séparé par gRPC (`segmentation-worker:50052`) ; celui-ci lit l’image dans MinIO, produit le masque U-Net/ResNet34 et écrit le masque dans MinIO. L’inventaire conserve les arbres, parcelles et références de masques dans PostgreSQL/PostGIS. La passerelle valide les JWT Keycloak, appelle le worker de classification par gRPC (`varietes-worker:50053`) et enregistre les prédictions dans PostgreSQL/PostGIS.
+## Why OliveSmart?
 
-## Démarrer l’application complète en local
+- **Count olive trees** in an aerial image and display the total and detected bounding boxes.
+- **Build an orchard inventory** of parcels and trees in PostgreSQL/PostGIS.
+- **Segment tree crowns** with a U-Net/ResNet34 worker and display the resulting mask over the image.
+- **Predict an olive variety** from 2 to 8 close-up photos of the same tree. The model predicts Haouzia, Languedoc, or Menara.
+- **Centralize sign-in** through Keycloak and OpenID Connect.
+- **Automate checks** with Jenkins, parallel tests, and SonarQube analysis.
 
-1. Placez les fichiers entraînés dans `modeles/best.pt`, `modeles/unet_resnet34.pt` et `modeles/varietes/olivesmart_varietes_ensemble.joblib`. Les chemins sont configurables dans `.env`.
-2. Copiez `.env.example` vers `.env` et définissez `KEYCLOAK_ADMIN_PASSWORD` pour administrer le serveur local. [Définissez le mot de passe d’un compte de démonstration](auth/keycloak/README.md) pour tester la connexion.
-3. À la racine, lancez `docker compose --profile varietes up --build -d`. Sans les poids Variétés, lancez `docker compose up --build -d` pour démarrer les autres services.
-4. Lancez le frontend sur une origine autorisée par Keycloak : `cd frontend && npm run dev -- --host 127.0.0.1 --port 5173 --strictPort`. Ouvrez [OliveSmart](http://127.0.0.1:5173/).
+## Built With
 
-Le profil `varietes` ajoute le worker de classification. La passerelle initialise les tables de prédiction dans PostGIS et valide les jetons Keycloak avant de transmettre les demandes au worker.
+| Area | Technologies |
+| --- | --- |
+| Frontend | React 19, TypeScript, Vite, Leaflet |
+| Application services | Java, Spring Boot, Maven |
+| AI workers | Python, YOLO, U-Net/ResNet34, PyTorch, gRPC |
+| Data | PostgreSQL, PostGIS, MinIO |
+| Messaging | RabbitMQ |
+| Authentication | Keycloak, OpenID Connect, JWT |
+| Containers and continuous integration | Docker Compose, Jenkins, SonarQube |
 
-## Couronnes et carte
+## Software Architecture
 
-L’onglet **Couronnes et carte** montre le masque d’exemple et une parcelle fictive sur Leaflet. Le [socle couronnes et inventaire](segmentation/README.md) décrit PostGIS, le contrat gRPC et le fichier des poids U-Net à récupérer.
+![OliveSmart technical architecture: user interface, application services, AI workers, and shared infrastructure](docs/assets/architecture-olivesmart.png)
 
-Pour charger une parcelle enregistrée, démarrer le [service d’inventaire](inventaire/README.md), puis saisir son identifiant dans l’onglet **Couronnes et carte**. Les arbres sans coordonnées apparaissent dans la liste. Le contrôle de ce formulaire et du GeoJSON est exécuté par l’étape **Tester la carte et la segmentation** du Jenkinsfile.
+The [editable Draw.io diagram](docs/architecture/OliveSmart-architecture.drawio) is also available. It follows the communication paths configured in this branch: the frontend calls the counting and inventory APIs directly, and calls the API Gateway for variety predictions. In local development, Vite runs the frontend separately; it is not a service in `compose.yaml`.
 
-## Pipeline Jenkins
+The browser uses REST APIs for counting and inventory. Variety requests go through the API Gateway, which validates the JWT before calling the Python worker over gRPC. RabbitMQ carries counting jobs, MinIO stores files, and PostGIS stores structured data.
 
-Le fichier [Jenkinsfile](Jenkinsfile) récupère le dépôt, installe les dépendances React à partir de `package-lock.json`, compile le frontend, lance les contrôles en parallèle, analyse les sources avec SonarQube et archive `frontend/dist/`.
+**Security limitation in this version:** Keycloak provides the interface sign-in, and the API Gateway validates tokens for the variety routes. The counting and inventory APIs are called directly on their local ports; their access control is not yet aligned with the Gateway. This setup is intended for development and demonstration, not production exposure.
 
-1. Dans **Manage Jenkins → Plugins**, installer **NodeJS** et **SonarQube Scanner for Jenkins**. Dans **Manage Jenkins → Tools**, ajouter Node.js 24 sous le nom **Node 24** et SonarScanner sous le nom **SonarScanner**.
-2. Créer un projet **Pipeline** et choisir **Pipeline script from SCM**, puis **Git**.
-3. Dans **Manage Jenkins → System**, déclarer le serveur sous le nom **OliveSmart SonarQube** et stocker son jeton dans Jenkins Credentials. Configurer dans SonarQube le webhook `https://<jenkins>/sonarqube-webhook/` pour le Quality Gate.
-4. Saisir `https://github.com/mfarrekimane-web/OliveSmart.git`, la branche à analyser (par exemple `*/feat/correction-authentification` après publication) et le chemin `Jenkinsfile`.
-5. Cliquer sur **Build Now**. Dans **Console Output**, repérer les étapes de tests et d’analyse SonarQube. Les fichiers compilés apparaissent dans les artefacts d’un build réussi.
+### Table of Contents
 
-L’analyse est configurée dans `sonar-project.properties` avec la clé `olivesmart`. Le pipeline s’arrête si le Quality Gate échoue. Les noms **SonarScanner** et **OliveSmart SonarQube** doivent correspondre à ceux enregistrés dans Jenkins; aucun jeton SonarQube ne doit être ajouté au dépôt.
+- [API Documentation](#api-documentation)
+- [Getting Started](#getting-started)
+- [Usage](#usage)
+- [Screenshots](#screenshots)
+- [Video](#video)
+- [Continuous Integration (CI)](#continuous-integration-ci)
+- [Contributing](#contributing)
+- [Contact](#contact)
+- [License](#license)
 
-### Vérifier le comptage dans Jenkins
+## API Documentation
 
-Les tests unitaires de comptage s’exécutent en trois étapes. React utilise Node 24, Spring Boot utilise un JDK 21 ou supérieur et l’outil Jenkins nommé exactement **Maven 3.9**, et le worker requiert Python 3 avec le module `venv` sur l’agent Jenkins. Le pipeline installe Pillow. Les tests unitaires fonctionnent sans MinIO, RabbitMQ ou les poids YOLO.
+This repository does not provide one shared Swagger UI for all services. The OpenAPI contract for variety predictions is available in [`varietes/openapi.yaml`](varietes/openapi.yaml). Main REST endpoints include:
 
-L’étape **Tester le comptage** lance les tests du formulaire. Pour tester aussi l’inférence, démarrez le worker avec ses poids, puis renseignez le paramètre de build `OLIVESMART_COUNTING_GRPC_ADDRESS`. Si Jenkins et le worker sont des conteneurs sur le même réseau Docker, utilisez `olive-vision-worker:50051`. Pour un agent Jenkins installé sur la machine hôte, utilisez `127.0.0.1:50051`.
+| Function | Method and route | Service |
+| --- | --- | --- |
+| Create a counting job | `POST /api/detections/jobs` | Tree Detection Service |
+| Read a job status or result | `GET /api/detections/jobs/{id}` | Tree Detection Service |
+| Save an orchard parcel | `PUT /api/inventory/parcels/{parcelId}` | Orchard Inventory Service |
+| Save a tree | `PUT /api/inventory/parcels/{parcelId}/trees/{treeId}` | Orchard Inventory Service |
+| List a parcel’s trees | `GET /api/inventory/parcels/{parcelId}/trees` | Orchard Inventory Service |
+| Read trees as GeoJSON | `GET /api/inventory/parcels/{parcelId}/geojson` | Orchard Inventory Service |
+| Request a variety prediction | `POST /api/varieties/predict` | API Gateway |
+| Read variety distribution | `GET /api/orchards/{id}/variety-distribution` | API Gateway |
 
-### Vérifier l’inventaire dans Jenkins
+The prediction request uses `multipart/form-data` with `parcelId`, `treeId`, and 2 to 8 JPEG or PNG images. Segmentation details are documented in [`inventaire/README.md`](inventaire/README.md) and [`segmentation/README.md`](segmentation/README.md).
 
-Après publication de la branche à tester, sélectionnez cette branche dans le job. Dans la console du build, l’étape **Tester la carte et la segmentation** exécute `bash ci/test-carte-segmentation.sh`. Le même script se lance localement depuis la racine du dépôt avec Node.js 24 et les dépendances du frontend installées.
+## Getting Started
 
-Le test gRPC envoie la photo d’exemple du dépôt et vérifie que le total correspond aux rectangles, que les rectangles restent dans la photo et que neuf tuiles ont été traitées. Depuis le dépôt, lancez `bash ci/test-comptage.sh` après l’installation des dépendances React. Définissez la même variable d’adresse pour inclure le vrai modèle. Les variables facultatives `OLIVESMART_COUNTING_GRPC_IMAGE` et `OLIVESMART_COUNTING_EXPECTED` permettent de tester une autre photo et un total attendu.
+### Prerequisites
 
-## Bilan des raccordements J4
+- Git
+- Docker Desktop with Docker Compose and the Linux engine running
+- Node.js 24 and npm
+- Model files from the project team: `best.pt`, `unet_resnet34.pt`, and `olivesmart_varietes_ensemble.joblib`
+- Enough memory and disk space for Docker images and AI models
 
-La page **Couronnes et carte** présente le total d’arbres, les positions disponibles, les arbres sans coordonnées et l’état du masque. Ces indicateurs sont calculés à partir de l’inventaire chargé. Le dépôt ne contient pas de service `analytics-service`; la page le signale et n’invente pas de statistiques externes. Les services météo et satellite ne sont pas présents dans Compose, donc leurs données sont indiquées comme indisponibles.
+Model files are excluded from Git by `.gitignore` and are not included when someone clones this repository. Download them from the [OliveSmart shared model folder on Google Drive](https://drive.google.com/drive/folders/1i13t36rSbkGQoz7LCPKETim9w_yt2BEk?usp=drive_link), then place them at the paths shown in step 3 below. Make sure each team member has permission to access the folder. Variety prediction may also require the Hugging Face cache configured through `OLIVESMART_HF_CACHE`. Model names and paths can be configured in `.env`.
 
-Pour Variétés, une prédiction incertaine est enregistrée dans `verification_variete` et signalée à l’écran. Un compte portant le rôle Keycloak `admin` peut corriger la variété depuis le résultat; la correction enregistre la valeur, le réviseur et la date sans écraser la prédiction du modèle. Le contrôle d’accès Jenkins couvre 401 sans jeton, 403 pour une autre exploitation et le rôle requis pour la correction. L’inventaire n’associe pas encore les parcelles à une exploitation; limiter les réviseurs admin à leur exploitation demanderait ce raccordement. Le service de notifications est absent.
+### Installation
 
-Dans Jenkins, l’étape **Tester la carte et la segmentation** se relance avec **Build Now**; sa sortie se lit dans **Console Output** sous le nom de l’étape. L’étape **Tester l’authentification et les varietes** contient les contrôles JWT. Pour exécuter ces vérifications localement, lancez `bash ci/test-carte-segmentation.sh` et `bash ci/test-varietes-auth.sh` depuis la racine.
+1. Clone the repository and enter its directory:
 
-## Démarrer avec les images de l’équipe
+   ```bash
+   git clone https://github.com/mfarrekimane-web/OliveSmart.git
+   cd OliveSmart
+   ```
 
-Copiez .env.example vers .env si nécessaire. Définissez OLIVESMART_REGISTRY avec le préfixe du registre privé partagé et OLIVESMART_TAG avec la version publiée. La valeur par défaut localhost:5000/olivesmart sert au marquage local. Définissez KEYCLOAK_ADMIN_PASSWORD puis [configurez le compte de démonstration](auth/keycloak/README.md).
+2. Create the environment file:
 
-Après publication, utilisez la même version des images YOLO, Segmentation et Variétés. Aucun fichier de modèle local n’est requis pour ce démarrage.
+   ```bash
+   cp .env.example .env
+   ```
 
-    docker login
-    docker compose -f compose.yaml -f compose.registry.yaml pull olive-vision-worker segmentation-worker varietes-worker
-    docker compose -f compose.yaml -f compose.registry.yaml up -d --build
+   In PowerShell, use `Copy-Item .env.example .env`. Set `KEYCLOAK_ADMIN_PASSWORD` in `.env`. Do not commit this file or put real secrets in it.
 
-Pour un registre autre que Docker Hub, indiquez son domaine à docker login. Lancez ensuite le [frontend React](frontend/README.md). Les workers YOLO et Segmentation démarrent par défaut ; le worker Variétés utilise le profil `varietes`.
+3. Place the trained models at these paths:
 
-## Construire les images sur la machine qui possède les modèles
+   ```text
+   modeles/best.pt
+   modeles/unet_resnet34.pt
+   modeles/varietes/olivesmart_varietes_ensemble.joblib
+   ```
 
-Placez best.pt et unet_resnet34.pt dans modeles/ et olivesmart_varietes_ensemble.joblib dans modeles/varietes/. Définissez OLIVESMART_HF_CACHE dans .env avec le dossier contenant hub/ pour BioCLIP2, DINOv2 et DINOv3. Utilisez un cache local sans identifiants. Seuls les poids, configurations et références des trois modèles sont copiés dans l’image. Le worker Variétés fonctionne hors ligne.
+4. Start all services, including the Varieties worker:
 
-    docker compose -f compose.yaml -f compose.registry.yaml -f compose.images.yaml build olive-vision-worker segmentation-worker varietes-worker
-    docker compose -f compose.yaml -f compose.registry.yaml up -d --build
+   ```bash
+   docker compose --profile varietes up --build -d
+   ```
 
-Pour publier après validation, configurez le registre privé et le tag avant la construction, connectez-vous puis utilisez la commande suivante.
+   If the Varieties model is unavailable, start the other services with `docker compose up --build -d`.
 
-    docker compose -f compose.yaml -f compose.registry.yaml push olive-vision-worker segmentation-worker varietes-worker
+5. Install frontend dependencies and start Vite:
+
+   ```bash
+   cd frontend
+   npm ci
+   npm run dev -- --host 127.0.0.1 --port 5173 --strictPort
+   ```
+
+6. Open [http://127.0.0.1:5173](http://127.0.0.1:5173) and sign in through Keycloak. See [`auth/keycloak/README.md`](auth/keycloak/README.md) for the demo account setup.
+
+To stop the Docker services, run `docker compose --profile varietes down`. This keeps the data volumes. Adding `-v` removes them.
+
+### Local Services
+
+| Service | Host address | Purpose |
+| --- | --- | --- |
+| Vite frontend | `127.0.0.1:5173` | User interface |
+| Tree Detection Service | `127.0.0.1:8081` | Counting jobs |
+| Orchard Inventory Service | `127.0.0.1:8082` | Parcels, trees, GeoJSON, and segmentation |
+| API Gateway | `127.0.0.1:8084` | Variety API and JWT validation |
+| Keycloak | `127.0.0.1:8180` | OIDC sign-in |
+| YOLO worker | `127.0.0.1:50051` | Tree detection and counting |
+
+The Segmentation (`50052`) and Varieties (`50053`) workers, RabbitMQ, MinIO, and PostGIS communicate over the Docker Compose network. `compose.yaml` does not publish their ports to the host.
+
+## Usage
+
+### Start the full application
+
+After setting up `.env` and placing the required model files as described in [Installation](#installation), start the application as follows:
+
+1. **Build the Docker images:**
+
+   ```bash
+   docker compose --profile varietes build
+   ```
+
+2. **Start the services:**
+
+   ```bash
+   docker compose --profile varietes up -d
+   ```
+
+3. **Check service status and view logs:**
+
+   ```bash
+   docker compose --profile varietes ps
+   docker compose logs -f tree-detection-service olive-vision-worker
+   docker compose logs -f orchard-inventory-service segmentation-worker
+   docker compose logs -f api-gateway varietes-worker
+   ```
+
+4. **Start the frontend** in another terminal:
+
+   ```bash
+   cd frontend
+   npm run dev -- --host 127.0.0.1 --port 5173 --strictPort
+   ```
+
+5. **Open the application:** [http://127.0.0.1:5173](http://127.0.0.1:5173). Keycloak is available at [http://127.0.0.1:8180](http://127.0.0.1:8180). Local API addresses are listed under [Local Services](#local-services).
+
+### User workflow
+
+1. **Sign in — Keycloak:** From OliveSmart, choose the sign-in option and authenticate with the demo account configured for the `olivesmart` realm.
+2. **Count — aerial image:** Open **Comptage**, select an aerial image, enter the parcel ID, and start the count. The frontend sends the image to the counting service. The job is queued in RabbitMQ, the YOLO worker detects the trees, and the interface polls the job to display the count and bounding boxes.
+3. **Inventory — parcel and trees:** After counting completes, the service saves the parcel and detected trees in the inventory. Trees without coordinates appear in the list but cannot be placed on the map.
+4. **Segmentation — tree crowns:** In **Couronnes et carte**, load the parcel and request segmentation for the completed counting job. The inventory service calls the U-Net worker over gRPC; the mask is stored in MinIO and displayed over the image.
+5. **Variety — close-up photos:** Open **Variétés**, enter the parcel and tree IDs, select 2 to 8 close-up photos of the same olive tree, and request a prediction. The Gateway validates the token, calls the Varieties worker over gRPC, and returns the predicted variety and score.
+
+To stop the Docker services, run `docker compose --profile varietes down`. Database and object-storage volumes are retained.
+
+The screenshots below are taken from the PDF supplied for this README and appear in the same order as in that source document.
+
+## Screenshots
+
+1. OliveSmart landing page and sign-in entry point.
+
+   ![OliveSmart landing page and sign-in](docs/assets/captures-p1-1.jpg)
+
+2. Keycloak sign-in screen.
+
+   ![Keycloak sign-in form](docs/assets/captures-p1-2.jpg)
+
+3. Keycloak form with the demo account name entered; the password is masked.
+
+   ![Demo account entered in Keycloak](docs/assets/captures-p2-1.jpg)
+
+4. Aerial counting result with 154 detected olive trees.
+
+   ![Counting result and detected bounding boxes](docs/assets/captures-p2-2.jpg)
+
+5. **Crowns and Map** view before the segmentation mask is generated.
+
+   ![Inventory and map before segmentation](docs/assets/captures-p3-1.jpg)
+
+6. **Crowns and Map** view after U-Net segmentation.
+
+   ![Crown mask after segmentation](docs/assets/captures-p3-2.jpg)
+
+7. Variety prediction form.
+
+   ![Varieties form](docs/assets/captures-p4-1.png)
+
+8. Variety prediction example: Languedoc.
+
+   ![Languedoc variety prediction](docs/assets/captures-p4-2.jpg)
+
+9. Variety prediction example: Haouzia.
+
+   ![Haouzia variety prediction](docs/assets/captures-p5-1.jpg)
+
+10. Variety prediction example: Menara.
+
+    ![Menara variety prediction](docs/assets/captures-p5-2.jpg)
+
+11. Jenkins Stage View showing a successful build and its stages.
+
+    ![Successful Jenkins pipeline](docs/assets/captures-p5-3.jpg)
+
+12. Jenkins history showing several builds, including a failure in a map/segmentation stage.
+
+    ![Jenkins build history with mixed results](docs/assets/captures-p6-1.jpg)
+
+## Video
+
+The demo video will be added to the repository later. Place it at `docs/video/olivesmart-demo.mp4` and add a link to it here.
+
+A WhatsApp `blob:` URL cannot be used here because it only works inside the WhatsApp session that created it.
+
+## Continuous Integration (CI)
+
+The [`Jenkinsfile`](Jenkinsfile) installs React dependencies, builds the frontend, runs several test groups in parallel, starts SonarQube analysis, and waits for the Quality Gate. Checks cover the React counting form, the Spring Boot counting service, the Python worker, the map and segmentation, and authentication and varieties.
+
+To configure a Jenkins **Pipeline script from SCM** job, select the GitHub repository and the branch to check, and set the script path to `Jenkinsfile`. Expected tool names are `Node 24`, `Maven 3.9`, and `SonarScanner`. The Jenkins SonarQube server must be configured as `OliveSmart SonarQube`. The SonarQube webhook must point to Jenkins at `/sonarqube-webhook/`. Do not commit a SonarQube token.
+
+**The application is not deployed automatically.** Jenkins currently performs continuous integration (CI); no continuous delivery or deployment (CD) process is configured. The application is started locally with Docker Compose and Vite.
+
+A successful build archives `frontend/dist/**`. The build-history screenshot above also includes an earlier failed build; it does not mean that every build passed.
+
+## Contributing
+
+To propose a change:
+
+1. Create a branch from the latest project branch.
+2. Make the changes and run the relevant checks.
+3. Open a Pull Request describing the changes and test results.
+
+Do not commit secrets, personal data, or large model weights. Use the documented environment variables and model locations instead.
+
+## Contact
+
+For project questions, contact the team:
+
+- [Imane Mfarrek](mailto:mfarrekimane@gmail.com) — `mfarrekimane@gmail.com`
+- [Ouissal Aboussaid](mailto:ouissal.aboussaid@gmail.com) — `ouissal.aboussaid@gmail.com`
+- [Ikram Mellakh](mailto:mellakhikram81@gmail.com) — `mellakhikram81@gmail.com`
+
+Technical issues and feature requests can also be submitted through the [OliveSmart GitHub issues](https://github.com/mfarrekimane-web/OliveSmart/issues).
+
+### LinkedIn
+
+- [Imane Mfarrek](https://www.linkedin.com/in/imane-mfarrek-8b9671330)
+- [Ikram Mellakh](https://www.linkedin.com/in/ikram-mellakh-931212262)
+- [Ouissal Aboussaid](https://www.linkedin.com/in/ouissal-aboussaid-98a56728b)
+
+## License
+
+The source code is distributed under the MIT License. See [`LICENSE`](LICENSE). Model files, datasets, and third-party dependencies remain subject to their own licenses and terms of use.
