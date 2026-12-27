@@ -36,7 +36,7 @@ class CrownSegmentation {
 
     CrownSegmentation(JdbcClient db, TransactionTemplate transaction, CountingResults counting, MinioClient minio,
                       @Value("${OLIVESMART_MINIO_BUCKET:olivesmart-detections}") String bucket,
-                      @Value("${OLIVESMART_SEGMENTATION_WORKER:olive-vision-worker:50051}") String worker) {
+                      @Value("${OLIVESMART_SEGMENTATION_WORKER:segmentation-worker:50052}") String worker) {
         this.db = db;
         this.transaction = transaction;
         this.counting = counting;
@@ -51,10 +51,6 @@ class CrownSegmentation {
     Mask segment(@PathVariable String parcelId, @PathVariable UUID jobId) {
         if (db.sql("SELECT 1 FROM parcelle WHERE parcel_id=?").param(parcelId).query(Integer.class).optional().isEmpty()) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Parcelle introuvable");
-        }
-        Optional<Mask> existing = findMask(parcelId, jobId);
-        if (existing.isPresent()) {
-            return existing.get();
         }
         int count = counting.countCompletedJob(parcelId, jobId);
         var request = SegmentCrownsRequest.newBuilder()

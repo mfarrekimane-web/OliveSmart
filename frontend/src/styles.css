@@ -89,6 +89,50 @@ button:focus-visible, input:focus-visible, a:focus-visible { outline: 3px solid 
   .count { flex-direction: column; gap: 2px; text-align: right; align-items: flex-end; }
 }
 .login-card { max-width: 620px; margin: 2rem auto; padding: 2rem; }
+.auth-loading { color: var(--muted); text-align: center; }
+.logout-button { margin-left: 8px; border-color: var(--line) !important; }
+.auth-layout { min-height: min(680px, calc(100vh - 170px)); display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(340px, .85fr); align-items: center; gap: clamp(28px, 7vw, 100px); padding-block: 34px; }
+.auth-intro { max-width: 610px; }
+.auth-brand { display: inline-flex; align-items: center; gap: 12px; color: var(--deep); font-size: 1.25rem; font-weight: 760; letter-spacing: -.02em; }
+.auth-kicker, .auth-card-kicker { margin-top: 52px; color: #648052; font-size: .77rem; font-weight: 750; letter-spacing: .14em; text-transform: uppercase; }
+.auth-intro h1 { max-width: 610px; margin-top: 15px; font-size: clamp(2.8rem, 5.7vw, 5rem); line-height: 1.02; }
+.auth-description { max-width: 540px; margin-top: 20px; color: var(--muted); font-size: 1.08rem; line-height: 1.7; }
+.auth-highlights { display: grid; gap: 15px; margin: 34px 0 0; padding: 0; list-style: none; color: #304d39; font-weight: 650; }
+.auth-highlights li { display: flex; align-items: center; gap: 14px; }
+.auth-highlights li span { display: grid; width: 34px; height: 34px; place-items: center; border: 1px solid #d2dfce; border-radius: 50%; color: #668054; font-size: .72rem; }
+.auth-card { width: 100%; max-width: 460px; justify-self: end; padding: clamp(26px, 4vw, 42px); box-shadow: 0 24px 60px rgb(30 55 38 / .08); }
+.auth-card-icon { display: grid; width: 45px; height: 45px; place-items: center; border-radius: 14px; background: #eaf1e5; color: var(--green); font: 700 1.4rem Georgia, serif; }
+.auth-card-kicker { margin-top: 26px; }
+.auth-card h2 { margin-top: 10px; font-size: 1.9rem; letter-spacing: -.035em; }
+.auth-card-copy { margin-top: 10px; color: var(--muted); line-height: 1.55; }
+.auth-submit { width: 100%; min-height: 52px; display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-top: 28px; padding: 0 17px; border: 0; border-radius: 9px; background: var(--green); color: white; font-weight: 700; text-align: left; transition: background .16s ease, transform .16s ease; }
+.auth-submit:not(:disabled):hover { background: #1f4632; transform: translateY(-1px); }
+.auth-submit:disabled { cursor: wait; opacity: .68; }
+.auth-submit span:last-child { font-size: 1.35rem; }
+.auth-error { margin-top: 14px; color: #9b2c2c; font-size: .9rem; }
+.auth-footnote { margin-top: 24px; padding-top: 17px; border-top: 1px solid var(--line); color: var(--muted); font-size: .79rem; line-height: 1.5; }
+.orchard-summary { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-top: 24px; }
+.summary-card { min-width: 0; display: grid; gap: 7px; padding: 17px; border: 1px solid var(--line); border-radius: 12px; background: #fff; }
+.summary-card > span { color: var(--muted); font-size: .78rem; font-weight: 650; }
+.summary-card strong { color: var(--deep); font: 600 1.9rem/1.1 Georgia, serif; }
+.summary-card strong.summary-state { font: 700 1.15rem/1.2 "Segoe UI", Arial, sans-serif; }
+.summary-card small { color: var(--muted); font-size: .75rem; line-height: 1.35; }
+.external-status { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin-top: 12px; }
+.external-status > div { display: flex; align-items: flex-start; gap: 10px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 10px; background: rgb(255 255 255 / .62); }
+.external-status p { display: grid; gap: 4px; }
+.external-status strong { color: var(--deep); font-size: .8rem; }
+.external-status small { color: var(--muted); font-size: .72rem; line-height: 1.4; }
+.status-dot { flex: 0 0 9px; width: 9px; height: 9px; margin-top: 4px; border-radius: 50%; }
+.status-dot.unavailable { background: #bd8b37; box-shadow: 0 0 0 3px #f5ead5; }
+.review-queue-note { margin-top: 10px; line-height: 1.5; }
+.review-notice { margin: 8px 20px 0; padding: 10px 12px; border-left: 3px solid #bd8b37; border-radius: 4px; background: #fff8e9; color: #765014; font-size: .86rem; line-height: 1.45; }
+.correction-form { display: grid; gap: 8px; margin: 4px 20px 20px; padding: 15px; border: 1px solid var(--line); border-radius: 10px; background: #f8faf5; }
+.correction-form label { color: var(--deep); font-size: .85rem; font-weight: 700; }
+.correction-form > div { display: flex; gap: 8px; }
+.correction-form select { flex: 1; min-width: 0; padding: 9px 10px; border: 1px solid #bac8bb; border-radius: 7px; background: #fff; color: var(--deep); font: inherit; }
+.correction-form button { padding: 8px 13px; border: 0; border-radius: 7px; background: var(--green); color: #fff; font-weight: 700; }
+.correction-form button:disabled { opacity: .65; }
+.correction-form [role="status"] { color: var(--green); font-size: .84rem; }
 .eyebrow { color: #285940; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
 .primary-button { border: 0; border-radius: 8px; padding: .8rem 1.1rem; background: #285940; color: white; font: inherit; font-weight: 650; cursor: pointer; }
 .primary-button:hover { background: #1f4632; }
@@ -115,3 +159,14 @@ button:focus-visible, input:focus-visible, a:focus-visible { outline: 3px solid 
 .variety-status.uncertain { background: #fff0d8; color: #825400; }
 .prediction-details { grid-template-columns: 1fr auto; }
 @media (max-width: 760px) { .varieties-layout { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 900px) {
+  .auth-layout { min-height: 0; grid-template-columns: minmax(0, 1fr); gap: 28px; padding-block: 15px; }
+  .auth-kicker { margin-top: 28px; }
+  .auth-intro h1 { font-size: clamp(2.7rem, 9vw, 4rem); }
+  .auth-highlights { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; font-size: .83rem; }
+  .auth-highlights li { align-items: flex-start; flex-direction: column; gap: 8px; }
+  .auth-card { max-width: none; justify-self: stretch; }
+  .orchard-summary { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .external-status { grid-template-columns: minmax(0, 1fr); }
+}
+@media (prefers-reduced-motion: reduce) { .auth-submit { transition: none; } }

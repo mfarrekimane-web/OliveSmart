@@ -4,6 +4,13 @@ services:
       context: .
       dockerfile: comptage/Dockerfile
       target: bundled
+  segmentation-worker:
+    build:
+      context: .
+      dockerfile: segmentation/Dockerfile
+      target: bundled
+      additional_contexts:
+        weights: ./modeles
   varietes-worker:
     build:
       context: ./varietes

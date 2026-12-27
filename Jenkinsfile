@@ -55,7 +55,13 @@ pipeline {
                         maven 'Maven 3.9'
                     }
                     steps {
-                        sh 'mvn -B -ntp -f detection/pom.xml test'
+                        script {
+                            if (isUnix()) {
+                                sh 'mvn -B -ntp -f detection/pom.xml test'
+                            } else {
+                                bat 'set "JAVA_HOME=" && call mvn -B -ntp -f detection/pom.xml test'
+                            }
+                        }
                     }
                     post {
                         always {
@@ -67,11 +73,22 @@ pipeline {
                 stage('Tester le worker Python') {
                     steps {
                         dir('comptage') {
-                            sh """
-                                python3 -m venv .venv
-                                .venv/bin/python -m pip install --disable-pip-version-check 'Pillow>=10'
-                                .venv/bin/python -m unittest discover -s tests -v
-                            """
+                            script {
+                                if (isUnix()) {
+                                    sh '''
+                                        python3 -m venv .venv
+                                        .venv/bin/python -m pip install --disable-pip-version-check 'Pillow>=10'
+                                        .venv/bin/python -m unittest discover -s tests -v
+                                    '''
+                                } else {
+                                    bat '''
+                                        @echo off
+                                        py -3.14 -m venv .venv-windows || exit /b 1
+                                        .venv-windows\\Scripts\\python.exe -m pip install --disable-pip-version-check "Pillow>=10" || exit /b 1
+                                        .venv-windows\\Scripts\\python.exe -m unittest discover -s tests -v
+                                    '''
+                                }
+                            }
                         }
                     }
                 }
@@ -84,8 +101,57 @@ pipeline {
 
                 stage('Tester l\'authentification et les varietes') {
                     steps {
-                        sh 'bash ci/test-varietes-auth.sh'
+                        script {
+                            if (isUnix()) {
+                                sh 'bash ci/test-varietes-auth.sh'
+                            } else {
+                                sh 'unset JAVA_HOME; bash ci/test-varietes-auth.sh'
+                            }
+                        }
                     }
+                }
+
+                stage('Verifier la configuration SonarQube') {
+                    steps {
+                        sh 'node --test ci/test-jenkins-sonar.test.mjs'
+                    }
+                }
+            }
+        }
+
+        stage('Analyser avec SonarQube') {
+            tools {
+                maven 'Maven 3.9'
+            }
+            steps {
+                script {
+                    def scannerHome = tool 'SonarScanner'
+                    def binaries = 'api-gateway/target/classes,detection/target/classes,inventaire/target/classes'
+                    def coverageModules = ['api-gateway', 'detection', 'inventaire']
+                    def reports = coverageModules.collect { "${it}/target/site/jacoco/jacoco.xml" }.join(',')
+                    for (module in coverageModules) {
+                        def coverage = "mvn -B -ntp -f ${module}/pom.xml org.jacoco:jacoco-maven-plugin:0.8.13:prepare-agent test org.jacoco:jacoco-maven-plugin:0.8.13:report"
+                        if (isUnix()) {
+                            sh coverage
+                        } else {
+                            bat "set \"JAVA_HOME=\" && call ${coverage}"
+                        }
+                    }
+                    withSonarQubeEnv('OliveSmart SonarQube') {
+                        if (isUnix()) {
+                            sh "\"${scannerHome}/bin/sonar-scanner\" -Dsonar.java.binaries=${binaries} -Dsonar.coverage.jacoco.xmlReportPaths=${reports}"
+                        } else {
+                            bat "set \"JAVA_HOME=\" && call \"${scannerHome}/bin/sonar-scanner.bat\" -Dsonar.java.binaries=${binaries} -Dsonar.coverage.jacoco.xmlReportPaths=${reports}"
+                        }
+                    }
+                }
+            }
+        }
+
+        stage('Quality Gate SonarQube') {
+            steps {
+                timeout(time: 5, unit: 'MINUTES') {
+                    waitForQualityGate abortPipeline: true
                 }
             }
         }

@@ -6,6 +6,11 @@ export default defineConfig(({ mode }) => {
   return {
     plugins: [react()],
     server: {
+      // Keycloak only allows the registered 5173 callback origin. Fail fast
+      // when the port is busy instead of silently switching to 5174/5175.
+      host: '127.0.0.1',
+      port: 5173,
+      strictPort: true,
       proxy: {
         '/api/varieties': {
           target: env.OLIVESMART_VARIETIES_GATEWAY_URL || 'http://127.0.0.1:8084',

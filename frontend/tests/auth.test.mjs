@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
+import { createElement } from 'react'
+import { renderToStaticMarkup } from 'react-dom/server'
 import { createServer } from 'vite'
 
 const vite = await createServer({ server: { middlewareMode: true, ws: false }, appType: 'custom' })
@@ -49,4 +51,13 @@ test('n’envoie aucune requête si la session Keycloak simulée ne fournit pas 
   const call = createAuthenticatedFetch(async () => undefined, async () => { called = true; return new Response() })
   await assert.rejects(call('/api/varieties'), /Connexion requise/)
   assert.equal(called, false)
+})
+
+test('présente une page de connexion dédiée avant les fonctions OliveSmart', async () => {
+  const { LoginPage } = await vite.ssrLoadModule('/src/features/auth/LoginPage.tsx')
+  const html = renderToStaticMarkup(createElement(LoginPage))
+  assert.match(html, /Une vision claire de chaque olivier/)
+  assert.match(html, /Préparation de la connexion/)
+  assert.match(html, /Comptage des arbres/)
+  assert.doesNotMatch(html, /type="password"/)
 })

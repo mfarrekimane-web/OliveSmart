@@ -37,11 +37,14 @@ test('affiche les résultats selon le statut du contrat', async () => {
   try {
     const { VarietyResult } = await server.ssrLoadModule('/src/features/varieties/VarietiesPage.tsx')
     const certainHtml = renderToStaticMarkup(createElement(VarietyResult, { result: { variety: 'Haouzia', confidence: .91, confidenceThreshold: .72, status: 'sur', parcelId: 'p', treeId: 't' } }))
-    const uncertainHtml = renderToStaticMarkup(createElement(VarietyResult, { result: { variety: 'Menara', confidence: .61, confidenceThreshold: .72, status: 'incertain', parcelId: 'p', treeId: 't' } }))
+    const uncertainHtml = renderToStaticMarkup(createElement(VarietyResult, { result: { variety: 'Menara', confidence: .61, confidenceThreshold: .72, status: 'incertain', parcelId: 'p', treeId: 't' }, canReview: true }))
     assert.match(certainHtml, /Sur/)
     assert.match(certainHtml, /Haouzia/)
     assert.match(certainHtml, /91 %/)
     assert.match(uncertainHtml, /Incertain – vérification humaine/)
+    assert.match(uncertainHtml, /signalée pour vérification humaine/)
+    assert.match(uncertainHtml, /Correction de la variété/)
+    assert.match(uncertainHtml, /Valider/)
     assert.match(uncertainHtml, /Menara/)
     assert.match(uncertainHtml, /61 %/)
   } finally { await server.close() }
@@ -55,6 +58,7 @@ test('rend le champ photos sans interface de démonstration', async () => {
     assert.match(html, /<input[^>]*id="variety-photos"[^>]*type="file"[^>]*accept="image\/jpeg,image\/png"[^>]*multiple(?:=""|\s|>)/)
     assert.doesNotMatch(html, /Exemple affiché/)
     assert.match(html, /Prédire la variété/)
+    assert.match(html, /Les prédictions incertaines sont ajoutées à la file de vérification/)
   } finally { await server.close() }
 })
 

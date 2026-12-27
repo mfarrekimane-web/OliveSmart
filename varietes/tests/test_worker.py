@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import grpc
+import joblib
 import numpy as np
 import pytest
 
@@ -76,6 +77,23 @@ def test_softmax_temperature_uses_temperature_then_threshold():
 def test_default_threshold_is_065():
     model = worker.VarietyModel("fichier-de-modele-absent.joblib")
     assert model.threshold == pytest.approx(0.65)
+
+
+def test_optional_member_selection_limits_cpu_inference(monkeypatch, tmp_path):
+    bundle_path = tmp_path / "ensemble.joblib"
+    joblib.dump({
+        "classes": ["Haouzia", "Languedoc", "Menara"],
+        "membres": [
+            {"nom": "DINOv3L_6tuiles"},
+            {"nom": "BioCLIP2_12tuiles"},
+        ],
+    }, bundle_path)
+    monkeypatch.setenv("VARIETES_MEMBER", "DINOv3L_6tuiles")
+
+    model = worker.VarietyModel(str(bundle_path))
+
+    assert [member["nom"] for member in model.members] == ["DINOv3L_6tuiles"]
+    assert model.temperature == pytest.approx(1.0)
 
 
 @pytest.mark.parametrize(

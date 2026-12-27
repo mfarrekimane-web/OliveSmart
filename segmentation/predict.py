@@ -22,10 +22,7 @@ def load_model(weights: Path, device: torch.device):
 @torch.inference_mode()
 def predict_mask(model, rgb: np.ndarray, device: torch.device, *, aerial_photo: bool) -> np.ndarray:
     height, width = rgb.shape[:2]
-    if aerial_photo:
-        rgb = cv2.resize(rgb, (max(1, round(width / 2)), max(1, round(height / 2))),
-                         interpolation=cv2.INTER_AREA)
-    elif (height, width) != (TILE, TILE):
+    if not aerial_photo and (height, width) != (TILE, TILE):
         raise ValueError("Une tuile doit mesurer 512 × 512. Pour une photo brute, utilise --photo.")
 
     processed_height, processed_width = rgb.shape[:2]
@@ -42,8 +39,6 @@ def predict_mask(model, rgb: np.ndarray, device: torch.device, *, aerial_photo: 
             binary = (model(tensor)[0, 0] > 0).to(torch.uint8).cpu().numpy() * 255
             mask[y:y + patch_height, x:x + patch_width] = binary[:patch_height, :patch_width]
 
-    if aerial_photo:
-        return cv2.resize(mask, (width, height), interpolation=cv2.INTER_NEAREST)
     return mask
 
 
@@ -52,7 +47,7 @@ def main():
     parser.add_argument("image", type=Path)
     parser.add_argument("output", type=Path, help="Chemin du masque PNG")
     parser.add_argument("--weights", type=Path, default=Path("modeles/unet_resnet34.pt"))
-    parser.add_argument("--photo", action="store_true", help="Traiter une photo brute à demi-résolution")
+    parser.add_argument("--photo", action="store_true", help="Traiter une photo aérienne à pleine résolution")
     parser.add_argument("--threads", type=int, default=2)
     args = parser.parse_args()
     if args.output.suffix.lower() != ".png":

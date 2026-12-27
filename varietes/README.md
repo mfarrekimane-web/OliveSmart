@@ -25,3 +25,7 @@ docker run --rm \
 ```
 
 Le port gRPC `50053` est publié sur l'hôte. Le modèle est monté en lecture seule et le volume `/cache` conserve les téléchargements Hugging Face entre les lancements.
+
+## Mode CPU local
+
+Le profil local `.git/olivesmart-cpu.yaml` limite l’inférence à `DINOv3L_6tuiles`, le meilleur modèle individuel du rapport (82,9 % d’accuracy), afin d’éviter l’épuisement mémoire observé lors du calcul complet de l’ensemble sur CPU. Le lancement Compose standard conserve l’ensemble complet. Le worker accepte `VARIETES_MEMBER` pour sélectionner explicitement un membre; sans cette variable, il utilise tous les membres du fichier `.joblib`.
