@@ -52,10 +52,6 @@ class CrownSegmentation {
         if (db.sql("SELECT 1 FROM parcelle WHERE parcel_id=?").param(parcelId).query(Integer.class).optional().isEmpty()) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Parcelle introuvable");
         }
-        Optional<Mask> existing = findMask(parcelId, jobId);
-        if (existing.isPresent()) {
-            return existing.get();
-        }
         int count = counting.countCompletedJob(parcelId, jobId);
         var request = SegmentCrownsRequest.newBuilder()
                 .setParcelId(parcelId).setJobId(jobId.toString()).setImageObjectKey(jobId + "/image").build();
