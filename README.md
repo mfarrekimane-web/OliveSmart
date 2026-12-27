@@ -241,11 +241,6 @@ The screenshots below are taken from the PDF supplied for this README and appear
 
     ![Jenkins build history with mixed results](docs/assets/captures-p6-1.jpg)
 
-## Video
-
-The demo video will be added to the repository later. Place it at `docs/video/olivesmart-demo.mp4` and add a link to it here.
-
-A WhatsApp `blob:` URL cannot be used here because it only works inside the WhatsApp session that created it.
 
 ## Continuous Integration (CI)
 
