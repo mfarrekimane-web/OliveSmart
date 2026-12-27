@@ -112,7 +112,6 @@ export function VarietiesPage() {
     <div className="varieties-layout">
       <section className="card form-card" aria-labelledby="variety-form-title">
         <h2 id="variety-form-title">Photos rapprochées</h2>
-        <p className="muted review-queue-note">Les prédictions incertaines sont ajoutées à la file de vérification. Les corrections sont réservées au rôle admin; aucun service de notification n’est raccordé.</p>
         <form onSubmit={submit} noValidate>
           <label htmlFor="variety-parcel">Identifiant de parcelle (parcelId)</label>
           <input id="variety-parcel" value={parcelId} onChange={event => setParcelId(event.target.value)} required />
@@ -128,7 +127,7 @@ export function VarietiesPage() {
             {previews.map((src, index) => <img key={src} src={src} alt={`Aperçu de la photo ${index + 1}`} />)}
           </div>}
           {errors.length > 0 && <ul className="form-errors" role="alert">{errors.map(error => <li key={error}>{error}</li>)}</ul>}
-          {loading && <p role="status">Prédiction en cours… Le premier calcul peut prendre quelques minutes sur CPU.</p>}
+          {loading && <p role="status">Prédiction en cours…</p>}
           <button className="primary-button" type="submit" disabled={loading}>{loading ? 'Envoi en cours…' : 'Prédire la variété'}</button>
         </form>
       </section>

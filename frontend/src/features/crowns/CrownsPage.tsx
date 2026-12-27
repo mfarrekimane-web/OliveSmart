@@ -92,11 +92,6 @@ export function CrownsPage() {
       <article className="summary-card"><span>Sans coordonnées</span><strong>{unlocated}</strong><small>À compléter dans l’inventaire</small></article>
       <article className="summary-card"><span>Masque de couronnes</span><strong className="summary-state">{maskState}</strong><small>{mask ? 'Résultat U-Net enregistré' : inventory ? 'Aucun résultat pour cette parcelle' : 'Illustration de démonstration'}</small></article>
     </section>
-    <section className="external-status" aria-label="Disponibilité des autres sources de données">
-      <div><span className="status-dot unavailable" aria-hidden="true" /><p><strong>Analyse avancée</strong><small>analytics-service absent; synthèse calculée depuis l’inventaire</small></p></div>
-      <div><span className="status-dot unavailable" aria-hidden="true" /><p><strong>Météo</strong><small>Source non raccordée</small></p></div>
-      <div><span className="status-dot unavailable" aria-hidden="true" /><p><strong>Imagerie satellite</strong><small>Source non raccordée</small></p></div>
-    </section>
     <div className="crowns-layout">
       <section className="card result-card" aria-labelledby="crown-mask-title">
         <div className="result-header"><h2 id="crown-mask-title">Masque de couronnes</h2></div>
