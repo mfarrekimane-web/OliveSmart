@@ -241,6 +241,9 @@ The screenshots below are taken from the PDF supplied for this README and appear
 
     ![Jenkins build history with mixed results](docs/assets/captures-p6-1.jpg)
 
+13. Full OliveSmart application demonstration video.
+
+    [Watch the OliveSmart demonstration](docs/assets/demonstration-olivesmart.mp4)
 
 ## Continuous Integration (CI)
 
