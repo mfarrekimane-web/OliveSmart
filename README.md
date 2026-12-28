@@ -32,7 +32,10 @@ The repository contains a React/TypeScript frontend, three Spring Boot applicati
 | Data | PostgreSQL, PostGIS, MinIO |
 | Messaging | RabbitMQ |
 | Authentication | Keycloak, OpenID Connect, JWT |
-| Containers and continuous integration | Docker Compose, Jenkins, SonarQube |
+| Containers and web serving | Docker, Docker Compose, Nginx |
+| Continuous integration and code quality | Jenkins, SonarQube |
+| Performance testing | Apache JMeter |
+| Monitoring and dashboards | Prometheus, Grafana |
 
 ## Software Architecture
 
