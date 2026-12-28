@@ -106,8 +106,9 @@ class CrownSegmentation {
 
     private org.olivesmart.segmentation.v1.SegmentCrownsResponse callWorker(SegmentCrownsRequest request) {
         try {
-            return SegmentationServiceGrpc.newBlockingStub(channel)
-                    .withDeadlineAfter(120, TimeUnit.SECONDS).segmentCrowns(request);
+            return io.micrometer.core.instrument.Metrics.timer("olivesmart.worker", "worker", "unet")
+                    .record(() -> SegmentationServiceGrpc.newBlockingStub(channel)
+                    .withDeadlineAfter(120, TimeUnit.SECONDS).segmentCrowns(request));
         } catch (StatusRuntimeException error) {
             var status = switch (error.getStatus().getCode()) {
                 case INVALID_ARGUMENT, RESOURCE_EXHAUSTED -> HttpStatus.UNPROCESSABLE_ENTITY;

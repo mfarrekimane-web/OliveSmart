@@ -284,3 +284,8 @@ Technical issues and feature requests can also be submitted through the [OliveSm
 ## License
 
 The source code is distributed under the MIT License. See [`LICENSE`](LICENSE). Model files, datasets, and third-party dependencies remain subject to their own licenses and terms of use.
+
+
+## Déploiement continu local
+
+Consultez [le guide de déploiement local](docs/deployment.md) pour le frontend conteneurisé, les étapes CD de Jenkins et les vérifications après déploiement.

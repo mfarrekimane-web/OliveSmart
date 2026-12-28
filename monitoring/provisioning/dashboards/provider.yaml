@@ -1,0 +1,6 @@
+apiVersion: 1
+providers:
+  - name: OliveSmart
+    type: file
+    options:
+      path: /dashboards

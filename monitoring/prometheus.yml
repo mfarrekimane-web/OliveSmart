@@ -1,0 +1,21 @@
+global:
+  scrape_interval: 15s
+scrape_configs:
+  - job_name: prometheus
+    static_configs:
+      - targets: ["localhost:9090"]
+  - job_name: keycloak
+    static_configs:
+      - targets: ["keycloak:9000"]
+  - job_name: gateway
+    metrics_path: /actuator/prometheus
+    static_configs:
+      - targets: ["api-gateway:9091"]
+  - job_name: comptage
+    metrics_path: /actuator/prometheus
+    static_configs:
+      - targets: ["tree-detection-service:9091"]
+  - job_name: inventaire
+    metrics_path: /actuator/prometheus
+    static_configs:
+      - targets: ["orchard-inventory-service:9091"]

@@ -7,6 +7,12 @@ pipeline {
 
     options {
         skipDefaultCheckout()
+        disableConcurrentBuilds()
+        skipStagesAfterUnstable()
+    }
+
+    triggers {
+        pollSCM('H/5 * * * *')
     }
 
     parameters {
@@ -22,7 +28,10 @@ pipeline {
     stages {
         stage('Recuperer OliveSmart') {
             steps {
-                checkout scm
+                script {
+                    def revision = checkout scm
+                    env.LOCAL_CD = ((env.BRANCH_NAME ?: revision.GIT_BRANCH) in ['main', 'origin/main', 'refs/heads/main', 'refs/remotes/origin/main', 'feat/monitoring-prometheus-grafana', 'origin/feat/monitoring-prometheus-grafana', 'refs/heads/feat/monitoring-prometheus-grafana', 'refs/remotes/origin/feat/monitoring-prometheus-grafana'] && !env.CHANGE_ID && !isUnix()).toString()
+                }
             }
         }
 
@@ -114,7 +123,7 @@ pipeline {
 
                 stage('Verifier la configuration SonarQube') {
                     steps {
-                        sh 'node --test ci/test-jenkins-sonar.test.mjs'
+                        sh 'node --test ci/test-jenkins-sonar.test.mjs ci/test-deployment.test.mjs'
                     }
                 }
             }
@@ -131,7 +140,7 @@ pipeline {
                     def coverageModules = ['api-gateway', 'detection', 'inventaire']
                     def reports = coverageModules.collect { "${it}/target/site/jacoco/jacoco.xml" }.join(',')
                     for (module in coverageModules) {
-                        def coverage = "mvn -B -ntp -f ${module}/pom.xml org.jacoco:jacoco-maven-plugin:0.8.13:prepare-agent test org.jacoco:jacoco-maven-plugin:0.8.13:report"
+                        def coverage = "mvn -B -ntp -f ${module}/pom.xml org.jacoco:jacoco-maven-plugin:0.8.13:prepare-agent package org.jacoco:jacoco-maven-plugin:0.8.13:report"
                         if (isUnix()) {
                             sh coverage
                         } else {
@@ -156,6 +165,32 @@ pipeline {
                 }
             }
         }
+        stage('Construire les images Docker') {
+            when { expression { env.LOCAL_CD == 'true' } }
+            steps {
+                powershell './ci/deploy.ps1 Build'
+            }
+        }
+
+        stage('Deployer en local') {
+            when { expression { env.LOCAL_CD == 'true' } }
+            steps {
+                powershell './ci/deploy.ps1 Deploy'
+            }
+        }
+
+        stage('Verifier le deploiement') {
+            when { expression { env.LOCAL_CD == 'true' } }
+            steps {
+                powershell './ci/deploy.ps1 Check'
+            }
+            post {
+                always {
+                    archiveArtifacts artifacts: 'deployment-health.json', allowEmptyArchive: true
+                }
+            }
+        }
+
         stage('Performance JMeter') {
             when { expression { params.RUN_JMETER } }
             steps {

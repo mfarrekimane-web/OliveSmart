@@ -121,8 +121,9 @@ public class VarietyPredictionController {
 
     private ClassifyTreeResponse classify(ClassifyTreeRequest request) {
         try {
-            return VarietyClassificationServiceGrpc.newBlockingStub(channel)
-                    .classifyTree(request);
+            return io.micrometer.core.instrument.Metrics.timer("olivesmart.worker", "worker", "varietes")
+                    .record(() -> VarietyClassificationServiceGrpc.newBlockingStub(channel)
+                    .classifyTree(request));
         } catch (StatusRuntimeException error) {
             throw switch (error.getStatus().getCode()) {
                 case INVALID_ARGUMENT -> new ResponseStatusException(HttpStatus.BAD_REQUEST, "Photos invalides");

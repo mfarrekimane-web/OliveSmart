@@ -145,7 +145,8 @@ class DetectionJobs {
         var client = worker.withWaitForReady().withDeadlineAfter(120, TimeUnit.SECONDS);
         while (true) {
             try {
-                return client.countTrees(request);
+                return io.micrometer.core.instrument.Metrics.timer("olivesmart.worker", "worker", "yolo")
+                    .record(() -> client.countTrees(request));
             } catch (StatusRuntimeException error) {
                 if (error.getStatus().getCode() != Status.Code.RESOURCE_EXHAUSTED) {
                     throw error;

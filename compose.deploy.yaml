@@ -1,0 +1,27 @@
+services:
+  frontend:
+    build: ./frontend
+    ports: ["127.0.0.1:5173:80"]
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1/ | grep -q 'id=\"root\"'"]
+      interval: 10s
+      timeout: 4s
+      retries: 6
+  api-gateway:
+    build:
+      context: ./api-gateway/target
+      dockerfile: ../../ci/runtime.Dockerfile
+      args:
+        JAR: api-gateway
+  tree-detection-service:
+    build:
+      context: ./detection/target
+      dockerfile: ../../ci/runtime.Dockerfile
+      args:
+        JAR: tree-detection-service
+  orchard-inventory-service:
+    build:
+      context: ./inventaire/target
+      dockerfile: ../../ci/runtime.Dockerfile
+      args:
+        JAR: orchard-inventory-service

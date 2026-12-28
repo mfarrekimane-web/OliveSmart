@@ -9,3 +9,5 @@ __pycache__/
 .idea/
 varietes/variety_pb2.py
 varietes/variety_pb2_grpc.py
+
+/deployment-health.json
