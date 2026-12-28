@@ -38,8 +38,15 @@ pipeline {
         stage('Installer les dependances React') {
             steps {
                 dir('frontend') {
-                    sh 'node --version'
-                    sh 'npm ci --no-audit --no-fund'
+                    script {
+                        if (isUnix()) {
+                            sh 'node --version'
+                            sh 'npm ci --no-audit --no-fund'
+                        } else {
+                            bat 'node --version'
+                            bat 'call npm.cmd ci --no-audit --no-fund'
+                        }
+                    }
                 }
             }
         }
@@ -47,7 +54,13 @@ pipeline {
         stage('Compiler React') {
             steps {
                 dir('frontend') {
-                    sh 'npm run build'
+                    script {
+                        if (isUnix()) {
+                            sh 'npm run build'
+                        } else {
+                            bat 'call npm.cmd run build'
+                        }
+                    }
                 }
             }
         }
@@ -56,7 +69,13 @@ pipeline {
             parallel {
                 stage('Tester le comptage') {
                     steps {
-                        sh 'bash ci/test-comptage.sh'
+                        script {
+                            if (isUnix()) {
+                                sh 'bash ci/test-comptage.sh'
+                            } else {
+                                bat '"%ProgramFiles%\\Git\\bin\\bash.exe" ci/test-comptage.sh'
+                            }
+                        }
                     }
                 }
 
@@ -105,7 +124,13 @@ pipeline {
 
                 stage('Tester la carte et la segmentation') {
                     steps {
-                        sh 'bash ci/test-carte-segmentation.sh'
+                        script {
+                            if (isUnix()) {
+                                sh 'bash ci/test-carte-segmentation.sh'
+                            } else {
+                                bat '"%ProgramFiles%\\Git\\bin\\bash.exe" ci/test-carte-segmentation.sh'
+                            }
+                        }
                     }
                 }
 
@@ -115,7 +140,7 @@ pipeline {
                             if (isUnix()) {
                                 sh 'bash ci/test-varietes-auth.sh'
                             } else {
-                                sh 'unset JAVA_HOME; bash ci/test-varietes-auth.sh'
+                                bat 'set "JAVA_HOME=" && "%ProgramFiles%\\Git\\bin\\bash.exe" ci/test-varietes-auth.sh'
                             }
                         }
                     }
@@ -123,7 +148,13 @@ pipeline {
 
                 stage('Verifier la configuration SonarQube') {
                     steps {
-                        sh 'node --test ci/test-jenkins-sonar.test.mjs ci/test-deployment.test.mjs'
+                        script {
+                            if (isUnix()) {
+                                sh 'node --test ci/test-jenkins-sonar.test.mjs ci/test-deployment.test.mjs'
+                            } else {
+                                bat 'node --test ci/test-jenkins-sonar.test.mjs ci/test-deployment.test.mjs'
+                            }
+                        }
                     }
                 }
             }
