@@ -10,6 +10,7 @@ pipeline {
     }
 
     parameters {
+        booleanParam(name: 'RUN_JMETER', defaultValue: false, description: 'Tests de charge sur OliveSmart local (Windows)')
         string(
             name: 'OLIVESMART_COUNTING_GRPC_ADDRESS',
             defaultValue: '',
@@ -152,6 +153,25 @@ pipeline {
             steps {
                 timeout(time: 5, unit: 'MINUTES') {
                     waitForQualityGate abortPipeline: true
+                }
+            }
+        }
+        stage('Performance JMeter') {
+            when { expression { params.RUN_JMETER } }
+            steps {
+                withCredentials([usernamePassword(credentialsId: 'olivesmart-keycloak-test-local',
+                    usernameVariable: 'KEYCLOAK_ADMIN', passwordVariable: 'KEYCLOAK_ADMIN_PASSWORD')]) {
+                    powershell '''
+                        $env:JMETER_HOME = Join-Path $env:USERPROFILE 'apache-jmeter-5.6.3'
+                        $env:JM_ONE = Join-Path $env:USERPROFILE 'OliveSmart-fixtures/one.png'
+                        $env:JM_TWO = Join-Path $env:USERPROFILE 'OliveSmart-fixtures/two.png'
+                        ./performance/run.ps1
+                    '''
+                }
+            }
+            post {
+                always {
+                    archiveArtifacts artifacts: "performance/results/build-${env.BUILD_NUMBER}/data.jtl,performance/results/build-${env.BUILD_NUMBER}/html/**", allowEmptyArchive: true
                 }
             }
         }
