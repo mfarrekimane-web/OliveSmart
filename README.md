@@ -52,6 +52,7 @@ The browser uses REST APIs for counting and inventory. Variety requests go throu
 - [Screenshots](#screenshots)
 - [Video](#video)
 - [Continuous Integration (CI)](#continuous-integration-ci)
+- [Continuous Delivery (CD) and Deployment](#continuous-delivery-cd-and-deployment)
 - [Contributing](#contributing)
 - [Contact](#contact)
 - [License](#license)
@@ -233,27 +234,59 @@ The screenshots below are taken from the PDF supplied for this README and appear
 
     ![Menara variety prediction](docs/assets/captures-p5-2.jpg)
 
-11. Jenkins Stage View showing a successful build and its stages.
+## Video
 
-    ![Successful Jenkins pipeline](docs/assets/captures-p5-3.jpg)
-
-12. Jenkins history showing several builds, including a failure in a map/segmentation stage.
-
-    ![Jenkins build history with mixed results](docs/assets/captures-p6-1.jpg)
-
-13. Full OliveSmart application demonstration video.
-
-    [Watch the OliveSmart demonstration](docs/assets/demonstration-olivesmart.mp4)
+[Watch the OliveSmart demonstration](docs/assets/demonstration-olivesmart.mp4)
 
 ## Continuous Integration (CI)
 
-The [`Jenkinsfile`](Jenkinsfile) installs React dependencies, builds the frontend, runs several test groups in parallel, starts SonarQube analysis, and waits for the Quality Gate. Checks cover the React counting form, the Spring Boot counting service, the Python worker, the map and segmentation, and authentication and varieties.
+The [`Jenkinsfile`](Jenkinsfile) installs React dependencies, builds the frontend, runs test groups in parallel, starts SonarQube analysis, and waits for the Quality Gate. Checks cover the React counting form, the Spring Boot counting service, the Python worker, the map and segmentation, and authentication and varieties.
+
+### Test stages
+
+The Jenkins view below shows the parallel test groups completing successfully.
+
+![Jenkins parallel test stages completed successfully](docs/assets/jenkins-parallel-tests.png)
+
+### SonarQube analysis
+
+The scan and Quality Gate stages are both green in this Jenkins run. The pipeline waits for the Quality Gate before proceeding.
+
+![Jenkins SonarQube analysis and Quality Gate](docs/assets/jenkins-sonarqube-quality-gate.png)
 
 To configure a Jenkins **Pipeline script from SCM** job, select the GitHub repository and the branch to check, and set the script path to `Jenkinsfile`. Expected tool names are `Node 24`, `Maven 3.9`, and `SonarScanner`. The Jenkins SonarQube server must be configured as `OliveSmart SonarQube`. The SonarQube webhook must point to Jenkins at `/sonarqube-webhook/`. Do not commit a SonarQube token.
 
-**The application is not deployed automatically.** Jenkins currently performs continuous integration (CI); no continuous delivery or deployment (CD) process is configured. The application is started locally with Docker Compose and Vite.
+A successful CI build archives `frontend/dist/**`. The CD stages are described below.
 
-A successful build archives `frontend/dist/**`. The build-history screenshot above also includes an earlier failed build; it does not mean that every build passed.
+### Optional performance run with JMeter
+
+JMeter runs as a separate, opt-in performance job. The screenshot shows a successful run and its archived HTML report. The main pipeline’s `Performance JMeter` stage is skipped unless `RUN_JMETER` is enabled and its local test credentials and photo fixtures are configured.
+
+![Successful Jenkins JMeter run and archived HTML report](docs/assets/jenkins-jmeter-pipeline.png)
+
+## Continuous Delivery (CD) and Deployment
+
+After CI and a passing SonarQube Quality Gate, the demonstrated `OliveSmart-CD` pipeline builds the frontend and backend Docker images, deploys the Compose stack, and checks service health, Prometheus targets, and the frontend bundle. It archives `deployment-health.json` and the built frontend. These deployment stages run on the supported local Windows Jenkins agent; feature branches that do not enable local CD run the CI stages only.
+
+### Deployment pipeline
+
+This Pipeline Overview shows the successful Docker image build, local deployment, and deployment verification stages.
+
+![Jenkins Pipeline Overview with successful CI and CD stages](docs/assets/jenkins-pipeline-cd-overview.png)
+
+### Prometheus target health
+
+Prometheus scrapes the configured application endpoints. The capture shows the counting service, gateway, inventory service, Keycloak, and Prometheus targets all **UP**.
+
+![Prometheus target health showing all five targets up](docs/assets/prometheus-target-health.png)
+
+### Grafana supervision dashboard
+
+Grafana displays service availability, HTTP request totals and rate, Java CPU and memory, HTTP errors, gRPC duration, and Keycloak login activity. An empty panel means no matching samples were collected for that metric during the selected interval.
+
+![OliveSmart Grafana supervision dashboard](docs/assets/grafana-supervision-dashboard.png)
+
+The local interfaces are available at [Jenkins](http://localhost:8080), [Prometheus](http://localhost:9090), and [Grafana](http://localhost:3000) while the stack is running. Monitoring and deployment settings are defined in `compose.monitoring.yaml`, `compose.deploy.yaml`, `ci/deploy.ps1`, and the `monitoring/` directory.
 
 ## Contributing
 
