@@ -58,7 +58,8 @@ test('rend le champ photos sans interface de démonstration', async () => {
     assert.match(html, /<input[^>]*id="variety-photos"[^>]*type="file"[^>]*accept="image\/jpeg,image\/png"[^>]*multiple(?:=""|\s|>)/)
     assert.doesNotMatch(html, /Exemple affiché/)
     assert.match(html, /Prédire la variété/)
-    assert.match(html, /Les prédictions incertaines sont ajoutées à la file de vérification/)
+    assert.doesNotMatch(html, /Les prédictions incertaines sont ajoutées à la file de vérification/)
+    assert.doesNotMatch(html, /Le premier calcul peut prendre quelques minutes sur CPU/)
   } finally { await server.close() }
 })
 

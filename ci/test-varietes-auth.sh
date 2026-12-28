@@ -18,4 +18,5 @@ if [[ ! "$java_version" =~ version\ \"21([.\"]|$) ]]; then
   echo "Java 21 requis, définis JAVA_HOME" >&2
   exit 1
 fi
+export JAVA_HOME="$(dirname "$(dirname "$(command -v java)")")"
 ./mvnw -B test
